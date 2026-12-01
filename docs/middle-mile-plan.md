@@ -1,0 +1,283 @@
+# Middle-mile lab plan: three weeks, fifteen days
+
+This lab becomes the second and third week of a three-week onboarding course. Each day is one version: it adds one
+piece, ends with three checks that print `PASS` or `FAIL`, and ends with a short page the trainee reads and fills in
+([docs/days/](days/)).
+
+| Week | Where it runs | Days | Lab |
+|---|---|---|---|
+| 1 | Docker Compose on the trainee's laptop | Day 1-5 | [the first-mile lab](https://github.com/BinHsu/truewatch-lab-first-mile), as it is (frozen) |
+| 2 | Local Kubernetes (colima with k3s, profile `mm-local`) | Day 6-10 | this repository, `k8s/overlays/local` |
+| 3 | AWS: an EKS cluster the trainee builds, runs and deletes in the AWS account their company gives them | Day 11-15 | this repository, `k8s/overlays/eks` (planned, see [gap-list.md](gap-list.md)) |
+
+One day = one version. If a cohort needs two days per step, pair the days (6+7, 8+9, 10 alone, and so on): each
+version's checks stand on their own, so a pairing changes the calendar, not the content.
+
+## The story (weeks 2 and 3)
+
+A scripted probe attacks a small test app. Three witnesses record it: Beacon in the app (security findings tied to the
+request span), NetFlowScout on the wire (each HTTP request with its `traceparent`), and a fictional perimeter device
+(one CEF line per request). One FlowPorts instance receives all three and delivers every record to Kafka (and,
+optionally, to TrueWatch). The views are joined by `trace_id`, then by client IP + source port, then by client IP +
+path + device time. DataKit runs as a DaemonSet, the way customers run it on Kubernetes.
+
+The compose version of the same story, with the counts we measured, is in the [README](../README.md).
+
+## One standard for every day of weeks 2 and 3
+
+Every version ships the same three checks, with the same interface on the laptop and on AWS. Each prints one
+`PASS ...` or `FAIL ...` line per item and a last line `RESULT PASS <check>` or `RESULT FAIL <check> (<n> failing
+checks)`; the exit code is 0 only for `RESULT PASS`.
+
+1. **check-clean** (before starting): nothing of *this trainee* is left from an earlier run.
+2. **load-ramp**: send traffic in steps (for example 10 -> 100 -> 1000 events/s) and reconcile at each step:
+   records sent = Kafka end offset (= TrueWatch rows when that destination is on). On AWS also record cost and latency
+   per step.
+3. **teardown + verify-empty**: delete everything, then prove the trainee's name prefix and tags return nothing.
+
+Naming: every resource is `mm-<trainee>-...` (the Kubernetes namespace is `mm-<trainee>`); every object carries
+`Owner=<trainee>` and `Purpose=truewatch-lab-middle-mile` as labels (Kubernetes) or tags (AWS). `<trainee>` is
+lowercase letters and digits; the scripts read it from `TRAINEE` (default `t01`).
+
+Week-2 scripts: `scripts/mm/check-clean.sh`, `scripts/mm/load-ramp.sh`, `scripts/mm/teardown.sh`,
+`scripts/mm/verify-empty.sh`, with `scripts/mm/fetch-kubectl.sh` and `scripts/mm/cluster-up.sh` to prepare.
+
+The expected outputs below are the designed form. The first runnable week-2 version runs the full stack in one step;
+splitting it into the per-day steps below is listed in [gap-list.md](gap-list.md).
+
+---
+
+## Week 1: first-mile, mapped onto five days
+
+The first-mile lab is frozen; this section maps its tagged versions onto days and does not change that repository.
+
+| Day | First-mile version | Ingest path or topic |
+|---|---|---|
+| 1 | `v0.0.1` | DataWay: HTTP line protocol straight to the workspace |
+| 2 | `v0.0.2` | DataKit: line protocol to a local DataKit, which forwards |
+| 3 | `v0.0.3` | DDTrace span + DogStatsD metric through DataKit |
+| 4 | `v0.0.4`, `v0.1.0`, `v0.1.1` | OpenTelemetry (OTLP metric + span) through DataKit; payload-contract tests in the emitter image |
+| 5 | `v0.2.0`, `v0.3.0` | Monitor + alert policy + email + dashboard as Terraform; then read-only queries over MCP |
+
+**Recommendation (the owner decides): the mapping works as is for Days 1-4; three things would need changing to meet
+the weeks-2/3 standard.**
+
+1. First-mile has no check-clean, load-ramp or verify-empty scripts. Without editing it, the three checks can be run
+   by hand (below); a thin wrapper kept outside the frozen repository would give week 1 the same `PASS`/`FAIL` form.
+2. First-mile has no count reconciliation (sent = rows). Its checks prove that a row arrived, not that every row
+   arrived. A `--count N` emit followed by a count query is enough for Days 1-4.
+3. Day 5 is the heaviest day (Terraform closed loop plus MCP). If a cohort runs long, move the MCP part (`v0.3.0`) to
+   an optional extension; the Terraform loop is the part that carries into weeks 2 and 3 (teardown = `terraform
+   destroy`).
+
+Also note: first-mile pins DataKit 2.7.1; this lab pins 2.19.1. Trainees meet two DataKit versions in two weeks.
+
+### Day 1: DataWay, the shortest path
+
+- **Goal**: write one metric and one log to a TrueWatch workspace over HTTP and find them again.
+- **Trainee steps**: credentials per first-mile `docs/runbooks/owl-cli-credentials.md`; `--dry-run` first, then
+  `EMIT_MODE=dataway` through the `emit` compose service; find the rows (first-mile `docs/runbooks/dataway-emit.md`).
+- **Checks** (by hand in first-mile):
+  - check-clean: `docker compose ps -a` shows no first-mile container. Expected: an empty list.
+  - load-ramp: emit with `--count 5`; count the rows in the workspace. Expected: `5` rows for the run's marker.
+  - teardown + verify-empty: `docker compose down --volumes`; `docker compose ps -a` empty again.
+- **Not covered**: DataKit, traces, alerting; no sent-vs-rows script.
+- Day page: [day01.md](days/day01.md)
+
+### Day 2: DataKit in front
+
+- **Goal**: route the same data through a local DataKit and see what DataKit adds (host tags, batching).
+- **Trainee steps**: `docker compose --profile datakit up -d datakit`; `EMIT_MODE=datakit` emit; runbook
+  `docs/runbooks/datakit-emit.md`.
+- **Checks**: check-clean as Day 1; load-ramp `--count 5` -> `5` rows; teardown `down --volumes`, then no container
+  and no volume of the project (`docker volume ls`).
+- **Not covered**: DataKit on Kubernetes (Day 8), DataKit's own inputs beyond the write API.
+- Day page: [day02.md](days/day02.md)
+
+### Day 3: DDTrace and StatsD
+
+- **Goal**: send a span and a StatsD metric through DataKit and find both.
+- **Trainee steps**: `EMIT_MODE=ddtrace` emit; runbook `docs/runbooks/ddtrace-emit.md`.
+- **Checks**: check-clean as Day 1; load-ramp `--count 3` -> 3 spans and 3 metric points; teardown and verify-empty
+  as Day 2.
+- **Not covered**: a real instrumented app (Day 8), trace context across services.
+- Day page: [day03.md](days/day03.md)
+
+### Day 4: OpenTelemetry, and testing what you send
+
+- **Goal**: send OTLP metric + span through DataKit; run the payload-contract tests.
+- **Trainee steps**: `EMIT_MODE=otel` emit; runbook `docs/runbooks/otel-emit.md`;
+  `bash scripts/run-emit-payload-tests.sh`.
+- **Checks**: check-clean as Day 1; load-ramp `--count 2` -> 2 spans, 2 points; payload tests all pass (no skips
+  counted as passes); teardown and verify-empty as Day 2.
+- **Not covered**: OTLP straight to a collector without DataKit (Day 8 route B in this lab).
+- Day page: [day04.md](days/day04.md)
+
+### Day 5: Monitor, alert, dashboard as code
+
+- **Goal**: build monitor -> alert policy -> email -> dashboard with Terraform, fire it, then query with MCP.
+- **Trainee steps**: first-mile `docs/runbooks/monitor-dashboard-tf.md` (`terraform apply`, fault inject, email
+  arrives); optional `docs/runbooks/owl-mcp-cursor.md`.
+- **Checks**:
+  - check-clean: `terraform state list` empty (fresh state) and no monitor/dashboard with the trainee's prefix in the
+    workspace.
+  - load-ramp: fault inject -> exactly one critical event and one email for the run.
+  - teardown + verify-empty: `terraform destroy`; `terraform state list` empty; prefix search in the workspace returns
+    nothing.
+- **Not covered**: remote Terraform state, alert routing beyond one email group.
+- Day page: [day05.md](days/day05.md)
+
+---
+
+## Week 2: the same story on local Kubernetes
+
+Preparation once per laptop: `scripts/mm/fetch-kubectl.sh` (kubectl pinned by SHA-256 into `.tools/`, gitignored)
+and `scripts/mm/cluster-up.sh` (colima profile `mm-local` with Kubernetes). No other colima profile is touched.
+
+### Day 6: Cluster, namespace, Kafka, and clean hands
+
+- **Goal**: a namespace of your own with Kafka in it, and the habit of proving it gone afterwards.
+- **Trainee steps**: `TRAINEE=<you> scripts/mm/check-clean.sh`; apply the Kafka part of `k8s/overlays/local`
+  (namespace `mm-<you>`, Kafka StatefulSet with a PVC, topic Job); produce a few records with the Kafka console
+  producer; read the end offset; teardown.
+- **Checks and expected output**:
+  - check-clean: `PASS no namespace mm-<you>`, `PASS no PVC of <you> ...`, `PASS no image mm-<you>-* in profile
+    mm-local`, ... `RESULT PASS check-clean`.
+  - load-ramp (Kafka only): per step `PASS step 10: sent 10 = kafka offset 10`, ... `RESULT PASS load-ramp`.
+  - teardown + verify-empty: `RESULT PASS verify-empty`. Control: leave the PVC on purpose; verify-empty must print
+    `FAIL PVCs left: mm-<you>/...` and `RESULT FAIL`.
+- **Not covered**: multi-broker Kafka, multi-partition topics, storage classes other than k3s local-path.
+- Day page: [day06.md](days/day06.md)
+
+### Day 7: FlowPorts as the pipe, CEF at the perimeter
+
+- **Goal**: run FlowPorts in the namespace, configure a socket flow with the CEF pipeline, deliver to Kafka.
+- **Trainee steps**: apply the FlowPorts Deployment + Service; run the setup Job (destinations, flows, publish,
+  start); run the probe Job in CEF-only mode; dump the topic.
+- **Checks**: check-clean as Day 6; load-ramp: per step `sent = FlowPorts received = Kafka offset` for the CEF flow;
+  device row time equals CEF `rt`; teardown + verify-empty PASS.
+- **Not covered**: the native FlowPorts `syslog` source; TLS on the socket; updating a running socket flow (see
+  appendix A2).
+- Day page: [day07.md](days/day07.md)
+
+### Day 8: The app, Beacon, and DataKit as a DaemonSet
+
+- **Goal**: the test app with Beacon sends OTLP to the DataKit on its own node; DataKit forwards to FlowPorts.
+- **Trainee steps**: apply DataKit DaemonSet and app Deployment; probe Job (story mode, 3 requests); dump the topic;
+  `join-kafka.py` on the dump.
+- **Checks**: check-clean; load-ramp: sent = Kafka offset per step for the DataKit flow (wait ~30 s after each step:
+  DataKit batches); findings join their span by `trace_id`: `3/3`; teardown + verify-empty PASS.
+- **Not covered**: DataKit's Kubernetes inputs (pod/container metrics), route B (OTLP straight to FlowPorts),
+  the Python app.
+- Day page: [day08.md](days/day08.md)
+
+### Day 9: NetFlowScout on the wire, three views joined
+
+- **Goal**: add NetFlowScout in the app pod's network namespace and join all three views.
+- **Trainee steps**: enable the NetFlowScout container in the app pod (needs `NET_RAW`, `NET_ADMIN`); probe Job;
+  dump; `join-kafka.py --trace-prefix 5eed<marker> --cef-run lab-<marker>`.
+- **Checks**: check-clean; probe joins `3/3` by `trace_id` (client, wire, span, finding), IP + source port finds
+  the same wire row, the device line matches by IP + path + time; load-ramp equal per flow; teardown + verify-empty.
+- **Not covered**: keep-alive, NAT, proxies (IP + port is unique only because each probe request opens a new
+  connection); NetFlowScout is a development-channel build.
+- Day page: [day09.md](days/day09.md)
+
+### Day 10: Load ramp and a broken broker
+
+- **Goal**: step the load up and show nothing is lost or duplicated when the broker pod is deleted mid-run.
+- **Trainee steps**: `scripts/mm/load-ramp.sh` (10 -> 100 -> 1000 events/s); then the drill: delete the Kafka pod
+  during a run and let the StatefulSet bring it back; `kafka-check.py`.
+- **Checks**: check-clean; load-ramp `sent = Kafka offset` at every step and `0 duplicates`, offsets contiguous
+  after the drill; teardown + verify-empty PASS.
+- **Not covered**: sustained load beyond a laptop, multi-partition ordering, the TrueWatch destination (optional; see
+  the README for the compose version).
+- Day page: [day10.md](days/day10.md)
+
+---
+
+## Week 3: the same lab on AWS (design)
+
+**The trainee builds their own EKS cluster with the AWS access their company gives them, runs the lab, and deletes
+everything. We only observe whether their hands are clean, read-only; we never build, fix or delete for them.**
+Other people's resources in the same account are out of scope: not listed, not reported, not touched.
+
+Rules for every AWS day:
+
+- Region: the one the course names. Every resource is `mm-<trainee>-...` and tagged `Owner=<trainee>`,
+  `Purpose=truewatch-lab-middle-mile`.
+- Smallest node group that runs the lab; delete the cluster the same day. A cluster left overnight is a FAIL of that
+  day's verify-empty.
+- check-clean and verify-empty on AWS look for the prefix and tags across: EKS clusters, node groups, EC2 instances,
+  load balancers, EBS volumes, ENIs, NAT gateways, Elastic IPs, S3 buckets, CloudWatch log groups.
+- Our observation uses only read/list calls filtered by that prefix and those tags.
+- Cost per tag needs the `Owner` tag activated as a cost-allocation tag in the account. That is an account setting
+  for the account's administrators to decide; until then, cost per step is estimated from instance hours.
+
+### Day 11: An empty EKS cluster, up and down
+
+- **Goal**: create an EKS cluster with tags, see it, delete it, and prove it gone before running anything on it.
+- **Trainee steps**: AWS check-clean; create cluster + one small node group (`eksctl` or Terraform, tags on every
+  resource); `kubectl get nodes`; delete; AWS verify-empty.
+- **Checks**: check-clean `RESULT PASS`; load-ramp: not applicable (record cluster create and delete time instead);
+  verify-empty `RESULT PASS` with each resource type listed `PASS no <type> tagged Owner=<you>`.
+- **Not covered**: networking beyond the default VPC layout the tool creates; private clusters.
+- Day page: [day11.md](days/day11.md)
+
+### Day 12: The week-2 stack on EKS
+
+- **Goal**: apply `k8s/overlays/eks` (EBS storage class, node architecture) and repeat the Day 9 story.
+- **Trainee steps**: check-clean; create cluster; apply overlay; probe Job; join; teardown; verify-empty.
+- **Checks**: probe joins `3/3` by `trace_id` in Kafka; load-ramp sent = Kafka offset at 10 and 100 events/s;
+  verify-empty PASS (the EBS volume of the Kafka PVC is the usual leftover).
+- **Not covered**: amd64 nodes unless the gap-list item is done (the binaries are pinned for arm64; Graviton nodes
+  avoid the gap).
+- Day page: [day12.md](days/day12.md)
+
+### Day 13: TrueWatch as the second destination
+
+- **Goal**: turn on the TrueWatch destination (a workspace the trainee may write test data to) and see the same
+  records there, joined with DQL.
+- **Trainee steps**: add the destination in FlowPorts setup; probe; follow `queries/README.md`; build one dashboard.
+- **Checks**: Kafka end offset = FlowPorts `sent` per destination = TrueWatch rows for the run; findings arrive as
+  security events whose `server_span_id` points at the span; teardown + verify-empty PASS (AWS side; the workspace
+  rows stay by design).
+- **Not covered**: console rendering of route-B spans; workspace data retention.
+- Day page: [day13.md](days/day13.md)
+
+### Day 14: AWS-native perimeter sources (optional)
+
+- **Goal**: replace or complement the fictional CEF device with what AWS itself records: ALB access logs, VPC flow
+  logs, or WAF logs.
+- **Trainee steps**: enable one source on the trainee's own resources only; route it to FlowPorts; join one probe
+  request to its ALB/VPC/WAF record by IP + time.
+- **Checks**: check-clean; load-ramp: requests sent = ALB log entries for the run (allow the delivery delay AWS
+  documents); verify-empty also covers the log bucket and log groups.
+- **Not covered**: account-wide or organisation-wide log collection.
+- Day page: [day14.md](days/day14.md)
+
+### Day 15: Load, cost, latency; then leave nothing behind
+
+- **Goal**: load-ramp on EKS with cost and latency per step, then teardown and verify-empty observed by us.
+- **Trainee steps**: load-ramp 10 -> 100 -> 1000 events/s, recording per step: sent, Kafka offset, end-to-end
+  latency (probe send time to Kafka timestamp), node hours; teardown; verify-empty; write the day page.
+- **Checks**: load-ramp per step `sent = Kafka offset` plus a cost and latency line; verify-empty `RESULT PASS`;
+  our read-only observation the next morning finds nothing tagged `Owner=<you>`.
+- **Not covered**: billed cost by tag (needs the cost-allocation tag); multi-AZ Kafka.
+- Day page: [day15.md](days/day15.md)
+
+---
+
+## Appendix A: FlowPorts research findings (not part of the trainee path)
+
+Observed with FlowPorts 0.5.6 in the compose version; FlowPorts is a closed binary, so these are observations, not
+explanations. Full text in the [README](../README.md#known-behaviours-flowports-056).
+
+- **A1. Socket source under Kafka back-pressure.** With one CEF line per TCP connection and the broker killed five
+  times, the `socket` flow stopped counting received batches and did not resume during the drill; 825 lines never
+  reached either destination and no drop/overflow/retry counter moved. The DataKit (HTTP) flow lost nothing.
+  Mitigation: many lines per connection; compare FlowPorts `received` with the sender's own count.
+- **A2. Updating a running socket flow did not install.** A pipeline-only change stayed at `partial_failure`; a new
+  flow on another port installed at once.
+
+Newer FlowPorts releases exist (0.5.18 on the downloads page, checked 2026-12-01); neither finding has been re-tested
+on them.
