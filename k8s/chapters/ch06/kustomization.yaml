@@ -1,0 +1,15 @@
+# Chapter 6: namespace and Kafka (StatefulSet + PVC, topic Job)
+# The first chapter of week 2: start from an empty cluster (check-clean first).
+# Written for trainee t01; scripts/mm/chapter.sh substitutes TRAINEE the same way as for ../../overlays/local.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mm-t01                                   # mm-<trainee>
+labels:
+  - pairs:
+      Owner: t01                                    # <trainee>
+      Purpose: truewatch-lab-middle-mile
+    includeSelectors: false
+    includeTemplates: true
+components:
+  - ../../components/namespace
+  - ../../components/kafka

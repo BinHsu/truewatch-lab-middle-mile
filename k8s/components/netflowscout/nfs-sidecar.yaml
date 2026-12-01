@@ -1,0 +1,23 @@
+# Chapter 9: NetFlowScout as a sidecar in the app pod (same network namespace), capturing tcp port 8080 on eth0.
+# JSON patch on deploy/app from ../app: the container is appended after the app container (a strategic merge
+# patch would put it first, and then `kubectl logs/exec deploy/app` would pick NetFlowScout by default).
+- op: add
+  path: /spec/template/spec/containers/-
+  value:
+    name: nfs
+    image: lab/nfs
+    imagePullPolicy: Never
+    securityContext:
+      capabilities: {drop: [ALL], add: [NET_RAW, NET_ADMIN]}
+    command: ["sh", "-c", "mkdir -p /work/run /work/var && (/opt/nfs/bin/netflowscout run --config /cfg/netflowscout.json &) && sleep 3 && exec /opt/nfs/bin/netflowscout analyze --config /cfg/netflowscout.json"]
+    env:
+      - name: NETFLOWSCOUT_DATAWAY_TOKEN
+        valueFrom: {secretKeyRef: {name: fp-tokens, key: NETFLOWSCOUT_DATAWAY_TOKEN}}
+    resources:
+      limits: {memory: 512Mi}
+    volumeMounts: [{name: work, mountPath: /work}]
+- op: add
+  path: /spec/template/spec/volumes
+  value:
+    - name: work
+      emptyDir: {medium: Memory, sizeLimit: 256Mi}

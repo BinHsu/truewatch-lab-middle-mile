@@ -1,0 +1,25 @@
+# One HTTP load-ramp step (chapters 8 and 9): RATE requests per second for SECONDS seconds to the test app, each with
+# a traceparent 5eed<MARKER>... Applied by scripts/mm/load-ramp.sh with the @...@ values filled in.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: http-ramp-@MARKER@
+  namespace: mm-@TRAINEE@
+  labels: {Owner: "@TRAINEE@", Purpose: truewatch-lab-middle-mile}
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels: {Owner: "@TRAINEE@", Purpose: truewatch-lab-middle-mile}
+    spec:
+      restartPolicy: Never
+      enableServiceLinks: false
+      containers:
+        - name: ramp
+          image: mm-@TRAINEE@-probe:local
+          imagePullPolicy: Never
+          args: ["/p/http-ramp-gen.py"]
+          env:
+            - {name: RATE, value: "@RATE@"}
+            - {name: SECONDS, value: "@SECONDS@"}
+            - {name: MARKER, value: "@MARKER@"}

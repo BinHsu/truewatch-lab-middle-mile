@@ -1,5 +1,5 @@
-# Test app (Java + Beacon, route A: OTLP to DataKit) with NetFlowScout as a sidecar: same pod, same network
-# namespace, capturing tcp port 8080 on eth0 (compose: network_mode service:app).
+# Chapter 8: the test app (Java + Beacon, route A: OTLP to DataKit). Chapter 9 adds NetFlowScout to this pod with
+# the component ../netflowscout (same pod, same network namespace as compose's network_mode service:app).
 apiVersion: v1
 kind: Service
 metadata:
@@ -42,18 +42,3 @@ spec:
             periodSeconds: 3
           resources:
             limits: {memory: 1Gi}
-        - name: nfs
-          image: lab/nfs
-          imagePullPolicy: Never
-          securityContext:
-            capabilities: {drop: [ALL], add: [NET_RAW, NET_ADMIN]}
-          command: ["sh", "-c", "mkdir -p /work/run /work/var && (/opt/nfs/bin/netflowscout run --config /cfg/netflowscout.json &) && sleep 3 && exec /opt/nfs/bin/netflowscout analyze --config /cfg/netflowscout.json"]
-          env:
-            - name: NETFLOWSCOUT_DATAWAY_TOKEN
-              valueFrom: {secretKeyRef: {name: fp-tokens, key: NETFLOWSCOUT_DATAWAY_TOKEN}}
-          resources:
-            limits: {memory: 512Mi}
-          volumeMounts: [{name: work, mountPath: /work}]
-      volumes:
-        - name: work
-          emptyDir: {medium: Memory, sizeLimit: 256Mi}

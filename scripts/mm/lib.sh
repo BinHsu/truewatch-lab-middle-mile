@@ -63,9 +63,10 @@ pf_start() {
 }
 pf_stop() { [ -n "${PF_PID:-}" ] && kill "$PF_PID" 2>/dev/null; PF_PID=; }
 
-# render: the local overlay with the trainee substituted (the overlay is written for t01).
+# render [dir]: an overlay (default the full-stack k8s/overlays/local, or k8s/chapters/chNN) with the trainee
+# substituted (the overlays are written for t01).
 render() {
-  kubectl kustomize "$ROOT/k8s/overlays/local" | sed -e "s/mm-t01/mm-$TRAINEE/g" -e "s/Owner: t01\$/Owner: $TRAINEE/"
+  kubectl kustomize "${1:-$ROOT/k8s/overlays/local}" | sed -e "s/mm-t01/mm-$TRAINEE/g" -e "s/Owner: t01\$/Owner: $TRAINEE/"
 }
 # job: fill a template from k8s/jobs/ (key=value pairs replace @KEY@) and apply it
 job_apply() {

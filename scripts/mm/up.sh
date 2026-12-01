@@ -9,7 +9,7 @@ need_cluster
   || { echo "FAIL vendor pieces missing: run scripts/fetch-vendor.sh"; exit 1; }
 B="$ROOT/.tools/build"; rm -rf "$B"; mkdir -p "$B/nfs" "$B/probe"
 cp -R "$ROOT/vendor/netflowscout" "$B/nfs/nfs"; cp -R "$ROOT/netflowscout" "$B/nfs/cfg"
-cp "$ROOT/scripts/probe.py" "$ROOT/scripts/mm/ramp-gen.py" "$B/probe/"
+cp "$ROOT/scripts/probe.py" "$ROOT/scripts/mm/ramp-gen.py" "$ROOT/scripts/mm/http-ramp-gen.py" "$B/probe/"
 build() { docker build -q --label "Owner=$TRAINEE" --label "Purpose=$PURPOSE" -t "$1" -f "$2" "$3" >/dev/null && pass "image $1"; }
 build "${PREFIX}flowports:0.5.6"    "$ROOT/k8s/images/flowports/Dockerfile" "$ROOT/vendor/flowports"
 build "${PREFIX}nfs:0.3.0-dev"      "$ROOT/k8s/images/nfs/Dockerfile"       "$B/nfs"
