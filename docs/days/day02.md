@@ -1,6 +1,6 @@
 # Day 2: DataKit in front
 
-Week 1. Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 2 (week 1). Steps and checks: the first-mile lab, [v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) (`scripts/check/`); goal and mapping: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
 
 ## What I learned today
 
@@ -9,7 +9,7 @@ Each item is something you can now do; tick it only when that day's `PASS` outpu
 1. Start a local DataKit and send line protocol to its write API instead of to DataWay.
 2. Name what DataKit adds on the way (host tags, batching) by comparing a Day 1 row with a Day 2 row.
 3. Explain why a row can appear later through DataKit than straight to DataWay (batching).
-4. Leave no container and no volume behind (`docker volume ls` shows none of the project).
+4. Leave no container, volume, network or image of the project behind (`verify-empty.sh` prints `RESULT PASS`).
 
 My notes (what surprised me, what I would do differently):
 

@@ -1,0 +1,12 @@
+=== 2026-12-01T09:27:27Z scripts/mm/check-clean.sh
+PASS cluster colima-mm-local reachable (1 node)
+PASS no namespace mm-t01
+PASS no PVC of t01 (namespace mm-t01, name mm-t01-*, label Owner=t01)
+PASS no PV bound to t01 claims
+PASS no object labelled Owner=t01 in any namespace
+PASS no cluster-scoped object labelled Owner=t01
+PASS no image mm-t01-* in profile mm-local
+PASS no container of t01
+PASS no local state .tools/run/t01
+RESULT PASS check-clean t01 on mm-local
+exit 0

@@ -1,6 +1,6 @@
 # Day 8: The app, Beacon, and DataKit as a DaemonSet
 
-Week 2. Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 8 (week 2). Goal, steps and checks: [the plan](../middle-mile-plan.md); bring it up with `scripts/mm/chapter.sh 8` (manifests `k8s/chapters/ch08`). Fill this page in at the end of the day.
 
 ## What I learned today
 
@@ -8,7 +8,7 @@ Each item is something you can now do; tick it only when that day's `PASS` outpu
 
 1. Run DataKit as a DaemonSet and point the app's OTLP at the DataKit on its own node.
 2. Join each Beacon finding to its request span by `trace_id` (`3/3`).
-3. Explain the ~30 s wait before counting (DataKit batches) and show the count is equal after it.
+3. Explain the wait before counting (DataKit batches) and show requests = server spans per step after it (`CHAPTER=8 load-ramp.sh`).
 4. Tell a route-A finding (security event) from a route-B finding (log).
 
 My notes (what surprised me, what I would do differently):

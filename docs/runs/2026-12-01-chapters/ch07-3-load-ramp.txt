@@ -1,0 +1,11 @@
+=== 2026-12-01T09:22:06Z env CHAPTER=7 scripts/mm/load-ramp.sh
+step       rate     sent    fp_sent   kafka_step  offset_delta  verdict
+PASS step s1-092207: 100 = 100 = 100
+s1         10/s      100        100          100           100  PASS
+PASS step s2-092207: 1000 = 1000 = 1000
+s2        100/s     1000       1000         1000          1000  PASS
+PASS step s3-092207: 10000 = 10000 = 10000
+s3       1000/s    10000      10000        10000         10000  PASS
+offset_delta = all records the topic gained in the step (other flows included); kafka_step = records of this step's run
+RESULT PASS load-ramp chapter 7 (10 100 1000 /s, 10s per step)
+exit 0

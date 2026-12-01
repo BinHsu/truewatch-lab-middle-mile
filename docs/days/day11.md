@@ -1,6 +1,6 @@
 # Day 11: An empty EKS cluster, up and down
 
-Week 3. Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 11 (week 3). Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
 
 ## What I learned today
 

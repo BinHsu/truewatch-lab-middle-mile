@@ -23,13 +23,68 @@ copied into this repository.
    └──CEF over TCP (one line per request) ───────────────▶┘            └──▶ Kafka 4.3.2 (acks=all)
 ```
 
+## Course: chapters 1-15
+
+This repository is also the entry point of a self-paced observability course, **chapters 1-15**. It is written for
+new colleagues, customers and anyone curious. A chapter is one self-paced unit; if you take the course as a new hire,
+do one per working day. Everything uses public information only: you bring **your own** TrueWatch workspace and, for
+chapters 11-15, **your own** AWS account.
+
+Every chapter ends with the same three checks, each printing one `PASS ...` / `FAIL ...` line per item and a last
+line `RESULT PASS <check>` or `RESULT FAIL <check> (<n> failing checks)`: **check-clean** before you start,
+**load-ramp** (send in steps and reconcile the counts), and **teardown + verify-empty** at the end. Chapter 1 adds
+**check-credentials**.
+
+| Chapter | Where | Topic | Steps and checks | Day page |
+|---|---|---|---|---|
+| 1 | Docker Compose, first-mile lab | DataWay, the shortest path | [first-mile v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) (`scripts/check/check-credentials.sh` first) | [day01](docs/days/day01.md) |
+| 2 | Docker Compose, first-mile lab | DataKit in front | [first-mile v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) | [day02](docs/days/day02.md) |
+| 3 | Docker Compose, first-mile lab | DDTrace and StatsD | [first-mile v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) | [day03](docs/days/day03.md) |
+| 4 | Docker Compose, first-mile lab | OpenTelemetry, and testing what you send | [first-mile v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) | [day04](docs/days/day04.md) |
+| 5 | Docker Compose, first-mile lab | Monitor, alert, dashboard as code | [first-mile v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) | [day05](docs/days/day05.md) |
+| 6 | Local Kubernetes (colima + k3s) | Namespace, Kafka, and clean hands | `scripts/mm/chapter.sh 6`, manifests `k8s/chapters/ch06` | [day06](docs/days/day06.md) |
+| 7 | Local Kubernetes | FlowPorts as the pipe, CEF at the perimeter | `scripts/mm/chapter.sh 7`, `k8s/chapters/ch07` | [day07](docs/days/day07.md) |
+| 8 | Local Kubernetes | The app, Beacon, and DataKit as a DaemonSet | `scripts/mm/chapter.sh 8`, `k8s/chapters/ch08` | [day08](docs/days/day08.md) |
+| 9 | Local Kubernetes | NetFlowScout on the wire, three views joined | `scripts/mm/chapter.sh 9`, `k8s/chapters/ch09` | [day09](docs/days/day09.md) |
+| 10 | Local Kubernetes | Load ramp and a broken broker | `scripts/mm/chapter.sh 10`, then `scripts/mm/broker-drill.sh` | [day10](docs/days/day10.md) |
+| 11 | AWS (your account) | An empty EKS cluster, up and down | planned ([gap list](docs/gap-list.md)) | [day11](docs/days/day11.md) |
+| 12 | AWS | The week-2 stack on EKS | planned | [day12](docs/days/day12.md) |
+| 13 | AWS | TrueWatch as the second destination | planned | [day13](docs/days/day13.md) |
+| 14 | AWS | AWS-native perimeter sources (optional) | planned | [day14](docs/days/day14.md) |
+| 15 | AWS | Load, cost, latency; then leave nothing behind | planned | [day15](docs/days/day15.md) |
+
+Chapters 1-5 live in the first-mile lab, which has its own copies of the checks (`scripts/check/` in
+[v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0)); its course table links back here. The full plan, with goals, expected output and what each chapter
+does not cover: [docs/middle-mile-plan.md](docs/middle-mile-plan.md).
+
+**What you need for chapters 6-10**: the machine, Docker and tools in [What you need](#what-you-need) below, plus
+[colima](https://github.com/abiosoft/colima) able to run a k3s profile (4 CPU, 8 GiB, 40 GiB disk). kubectl comes
+pinned by SHA-256 from `scripts/mm/fetch-kubectl.sh`. A TrueWatch workspace is optional in chapters 6-10 (Kafka is the
+destination by default) and needed again in chapter 13.
+
+One chapter on the laptop (`TRAINEE` = lowercase letters and digits; every object is in namespace `mm-<you>` and
+labelled `Owner=<you>`):
+
+```bash
+scripts/fetch-vendor.sh                              # once: third-party pieces, hash-checked
+scripts/mm/cluster-up.sh                             # once per session: colima profile mm-local with k3s
+export TRAINEE=you
+scripts/mm/check-clean.sh                            # RESULT PASS check-clean
+scripts/mm/chapter.sh 8                              # applies chapters 6, 7, 8 in order, each on top of the last
+CHAPTER=8 scripts/mm/load-ramp.sh                    # RESULT PASS load-ramp chapter 8 ...
+scripts/mm/teardown.sh && scripts/mm/verify-empty.sh # RESULT PASS verify-empty
+```
+
+The compose version below is the same story in one go; it is where the counts in
+[What we measured](#what-we-measured-2026-11-19-this-setup) come from.
+
 ## What you need
 
 | | |
 |---|---|
 | Machine | linux/arm64 containers. Measured on Apple silicon with colima (VM: 4 CPU, 8 GiB, 30 GiB disk). amd64 was **not tested**: the download hashes and the Python lock below are arm64. |
 | Docker | Docker Engine with Compose v2.24 or later (`env_file` with `required: false`). |
-| colima | If `colima start` refuses because `kubectl` is missing (a profile with Kubernetes enabled), install `kubectl`, use a profile without Kubernetes, or start the VM directly with `LIMA_HOME=$HOME/.colima/_lima limactl start colima-<profile>` (what we did; without `LIMA_HOME`, `limactl` does not see colima's VMs) and `export DOCKER_HOST=unix://$HOME/.colima/<profile>/docker.sock` in every shell you use: the scripts call `docker compose` too. Stop it afterwards with `LIMA_HOME=$HOME/.colima/_lima limactl stop colima-<profile>`. Kubernetes itself is not used. |
+| colima | If `colima start` refuses because `kubectl` is missing (a profile with Kubernetes enabled), install `kubectl`, use a profile without Kubernetes, or start the VM directly with `LIMA_HOME=$HOME/.colima/_lima limactl start colima-<profile>` (what we did; without `LIMA_HOME`, `limactl` does not see colima's VMs) and `export DOCKER_HOST=unix://$HOME/.colima/<profile>/docker.sock` in every shell you use: the scripts call `docker compose` too. Stop it afterwards with `LIMA_HOME=$HOME/.colima/_lima limactl stop colima-<profile>`. The compose version does not use Kubernetes; chapters 6-10 do (`scripts/mm/cluster-up.sh`). |
 | Tools on the host | `curl`, `python3` (3.9+), `sha256sum` or `shasum`. |
 | TrueWatch | A workspace you may write test data to. Console: **Integrations > FlowPorts** shows the DataWay address and the workspace token. A full run writes a few thousand rows. |
 | Disk | About 5 GB of images (the DataKit image alone is 2.6 GB on arm64). |

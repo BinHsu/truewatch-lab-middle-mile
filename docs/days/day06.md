@@ -1,6 +1,6 @@
 # Day 6: Cluster, namespace, Kafka, and clean hands
 
-Week 2. Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 6 (week 2). Goal, steps and checks: [the plan](../middle-mile-plan.md); bring it up with `scripts/mm/chapter.sh 6` (manifests `k8s/chapters/ch06`). Fill this page in at the end of the day.
 
 ## What I learned today
 

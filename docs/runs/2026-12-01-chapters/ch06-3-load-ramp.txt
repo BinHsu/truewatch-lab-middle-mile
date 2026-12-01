@@ -1,0 +1,10 @@
+=== 2026-12-01T09:20:07Z env CHAPTER=6 scripts/mm/load-ramp.sh
+step       rate     sent  offset_delta  verdict
+PASS step s1: produced 100 = offset delta 100
+s1         10/s      100           100  PASS
+PASS step s2: produced 1000 = offset delta 1000
+s2        100/s     1000          1000  PASS
+PASS step s3: produced 10000 = offset delta 10000
+s3       1000/s    10000         10000  PASS
+RESULT PASS load-ramp chapter 6 (10 100 1000 /s, 10s per step)
+exit 0

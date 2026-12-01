@@ -1,6 +1,6 @@
 # Day 5: Monitor, alert, dashboard as code
 
-Week 1. Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 5 (week 1). Steps and checks: the first-mile lab, [v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) (`scripts/check/`); goal and mapping: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
 
 ## What I learned today
 

@@ -1,0 +1,49 @@
+=== 2026-12-01T09:30:58Z scripts/mm/chapter.sh 10
+--- chapter 6
+PASS applied k8s/chapters/ch06 as mm-t01
+PASS kafka ready
+PASS topic lab-events created
+--- chapter 7
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+PASS image mm-t01-flowports:0.5.6
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+PASS image mm-t01-probe:local
+PASS applied k8s/chapters/ch07 as mm-t01
+PASS flowports ready
+admin setup ok, API key stored in .lab/admin.json
+destinations: lab-kafka
+flow lab-app: running (version 1)
+flow lab-dk: running (version 2)
+flow lab-nfs: running (version 3)
+flow lab-cef: running (version 4)
+wrote .lab/datakit.env, .lab/nfs.env, .lab/app-a.env, .lab/app-b.env
+next: docker compose up -d datakit app nfs   (management UI: http://127.0.0.1:18081)
+PASS Secret fp-tokens in mm-t01 (values not printed)
+--- chapter 8
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+PASS image mm-t01-app-java:local
+PASS applied k8s/chapters/ch08 as mm-t01
+PASS datakit ready
+PASS app ready
+--- chapter 9
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+PASS image mm-t01-nfs:0.3.0-dev
+PASS applied k8s/chapters/ch09 as mm-t01
+PASS app + netflowscout ready
+--- chapter 10
+PASS applied k8s/chapters/ch10 as mm-t01
+PASS whole stack ready (no new objects in chapter 10)
+RESULT PASS chapter 10 up in mm-t01
+exit 0

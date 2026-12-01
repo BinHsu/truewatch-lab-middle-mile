@@ -1,12 +1,12 @@
 # Day 3: DDTrace and StatsD
 
-Week 1. Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 3 (week 1). Steps and checks: the first-mile lab, [v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) (`scripts/check/`); goal and mapping: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
 
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.
 
-1. Send a span and a StatsD metric through DataKit and find both (3 spans, 3 points for `--count 3`).
+1. Send a span and a StatsD metric through DataKit and find both (find the span in APM by hand).
 2. Tell a trace id from a span id in a stored span.
 3. Say which DataKit inputs had to be enabled for this and where that is set.
 

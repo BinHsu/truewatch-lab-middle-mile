@@ -1,0 +1,7 @@
+=== 2026-12-01T09:19:54Z scripts/mm/chapter.sh 6
+--- chapter 6
+PASS applied k8s/chapters/ch06 as mm-t01
+PASS kafka ready
+PASS topic lab-events created
+RESULT PASS chapter 6 up in mm-t01
+exit 0

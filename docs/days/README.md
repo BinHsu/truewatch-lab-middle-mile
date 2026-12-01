@@ -1,9 +1,9 @@
 # Day pages
 
-One page per day: what the trainee can now do, and what other vendors call the TrueWatch concepts of that day.
+One page per chapter ("day"): what the reader can now do, and what other vendors call the TrueWatch concepts of that day.
 Blank form: [TEMPLATE.md](TEMPLATE.md). Plan: [../middle-mile-plan.md](../middle-mile-plan.md).
 
-| Day | Week | Topic |
+| Chapter | Week | Topic |
 |---|---|---|
 | [Day 1](day01.md) | Week 1 | DataWay, the shortest path |
 | [Day 2](day02.md) | Week 1 | DataKit in front |

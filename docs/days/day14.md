@@ -1,6 +1,6 @@
 # Day 14: AWS-native perimeter sources (optional)
 
-Week 3. Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 14 (week 3). Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
 
 ## What I learned today
 

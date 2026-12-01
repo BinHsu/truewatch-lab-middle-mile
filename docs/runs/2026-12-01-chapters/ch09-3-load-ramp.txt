@@ -1,0 +1,10 @@
+=== 2026-12-01T09:28:44Z env CHAPTER=9 scripts/mm/load-ramp.sh
+app Ready for 8s, waiting 12s
+step       rate     sent    spans     wire  verdict
+PASS step s1 (trace 5eedeab4): requests 50 = server spans 50 = wire events 50
+s1          5/s       50       50       50  PASS
+PASS step s2 (trace 5eedeab5): requests 200 = server spans 200 = wire events 200
+s2         20/s      200      200      200  PASS
+spans = server spans with this step's trace prefix (one per request expected); wire = NetFlowScout http_request events
+RESULT PASS load-ramp chapter 9 (5 20 /s, 10s per step)
+exit 0

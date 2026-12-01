@@ -1,0 +1,10 @@
+=== 2026-12-01T09:34:28Z scripts/mm/broker-drill.sh
+ramp ramp-drill-093429: 50 lines/s for 60s; deleting pod kafka-0 at +15s
+PASS pod kafka-0 deleted at +15s (offset before the run: 11114)
+PASS kafka-0 is a new pod and Ready
+sent 3000, FlowPorts sent 3000, Kafka records of the run 3000 (3000 distinct), topic offsets 11114-14113 (3000 records read, delta 3000)
+PASS no loss: 3000 of 3000 lines in Kafka
+PASS 0 duplicates
+PASS offsets contiguous 11114-14113 across the restart
+RESULT PASS broker-drill 50/s 60s, broker deleted at +15s
+exit 0

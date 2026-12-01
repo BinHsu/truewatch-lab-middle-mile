@@ -1,6 +1,6 @@
 # Day 15: Load, cost, latency; then leave nothing behind
 
-Week 3. Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 15 (week 3). Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
 
 ## What I learned today
 

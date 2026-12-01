@@ -1,15 +1,15 @@
 # Day 1: DataWay, the shortest path
 
-Week 1. Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 1 (week 1). Steps and checks: the first-mile lab, [v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) (`scripts/check/`); goal and mapping: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
 
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.
 
 1. Write a metric and a log to a workspace over HTTP with a token, and say which part of the URL is the secret (the run's rows are found).
-2. Run any emit with `--dry-run` first and read what would be sent.
-3. Find the run's rows by marker and count them (`5` rows for `--count 5`).
-4. Prove the laptop is clean: `docker compose ps -a` is empty after `down --volumes`.
+2. Pass `check-credentials.sh` before the first emit, and run any emit with `--dry-run` first and read what would be sent.
+3. Find the run's rows by marker and count them: `load-ramp.sh` prints points sent = points found for each step.
+4. Prove the laptop is clean: `verify-empty.sh` prints `RESULT PASS` after `down --volumes`.
 
 My notes (what surprised me, what I would do differently):
 

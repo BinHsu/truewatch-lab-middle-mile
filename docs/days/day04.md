@@ -1,12 +1,12 @@
 # Day 4: OpenTelemetry, and testing what you send
 
-Week 1. Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 4 (week 1). Steps and checks: the first-mile lab, [v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) (`scripts/check/`); goal and mapping: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
 
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.
 
-1. Send OTLP metric + span to DataKit's OpenTelemetry input (2 spans, 2 points for `--count 2`).
+1. Send OTLP metric + span to DataKit's OpenTelemetry input.
 2. Run the payload-contract tests inside the emitter image and read the pass/skip counts honestly (a skip is not a pass).
 3. Explain what changes between OTLP straight to a backend and OTLP through an agent.
 

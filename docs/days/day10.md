@@ -1,13 +1,13 @@
 # Day 10: Load ramp and a broken broker
 
-Week 2. Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 10 (week 2). Goal, steps and checks: [the plan](../middle-mile-plan.md); bring it up with `scripts/mm/chapter.sh 10`, then `CHAPTER=10 scripts/mm/load-ramp.sh` and `scripts/mm/broker-drill.sh`. Fill this page in at the end of the day.
 
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.
 
-1. Run `load-ramp.sh` and read `sent = kafka offset` at 10, 100 and 1000 events/s.
-2. Delete the Kafka pod mid-run and show offsets stay contiguous with `0 duplicates`.
+1. Run `CHAPTER=10 load-ramp.sh` and read sent = FlowPorts sent = Kafka records at 10, 100 and 1000 lines/s.
+2. Run `broker-drill.sh`: the Kafka pod is deleted mid-run; show no loss, `0 duplicates` and contiguous offsets.
 3. Use FlowPorts delivery state, not Kafka timestamps, to see an outage.
 4. Tear down and get `RESULT PASS verify-empty`.
 

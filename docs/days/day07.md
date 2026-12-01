@@ -1,6 +1,6 @@
 # Day 7: FlowPorts as the pipe, CEF at the perimeter
 
-Week 2. Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 7 (week 2). Goal, steps and checks: [the plan](../middle-mile-plan.md); bring it up with `scripts/mm/chapter.sh 7` (manifests `k8s/chapters/ch07`). Fill this page in at the end of the day.
 
 ## What I learned today
 
