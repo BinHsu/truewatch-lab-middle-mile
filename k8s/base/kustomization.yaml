@@ -1,0 +1,11 @@
+# Week-2 base: the compose lab as Kubernetes objects. Service names (kafka, flowports, datakit, app) are the
+# compose service names on purpose, so the lab's pipelines, NetFlowScout config, probe and FlowPorts setup work
+# unchanged. The trainee is scoped by the namespace mm-<trainee> and the labels set in the overlay.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - kafka.yaml
+  - flowports.yaml
+  - datakit.yaml
+  - app.yaml

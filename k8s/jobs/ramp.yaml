@@ -1,0 +1,25 @@
+# One load-ramp step: RATE CEF lines per second for SECONDS seconds to the FlowPorts socket flow, many lines per
+# connection. Applied by scripts/mm/load-ramp.sh with the @...@ values filled in.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ramp-@STEP@
+  namespace: mm-@TRAINEE@
+  labels: {Owner: "@TRAINEE@", Purpose: truewatch-lab-middle-mile}
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels: {Owner: "@TRAINEE@", Purpose: truewatch-lab-middle-mile}
+    spec:
+      restartPolicy: Never
+      enableServiceLinks: false
+      containers:
+        - name: ramp
+          image: mm-@TRAINEE@-probe:local
+          imagePullPolicy: Never
+          args: ["/p/ramp-gen.py"]
+          env:
+            - {name: RATE, value: "@RATE@"}
+            - {name: SECONDS, value: "@SECONDS@"}
+            - {name: RUN, value: "@RUN@"}

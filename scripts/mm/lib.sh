@@ -1,0 +1,84 @@
+# Shared settings for scripts/mm/*.sh (sourced, not run). One trainee = one namespace mm-<trainee> on the colima
+# profile mm-local. Every object carries labels Owner=<trainee> and Purpose=truewatch-lab-middle-mile.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+TRAINEE="${TRAINEE:-t01}"
+case "$TRAINEE" in *[!a-z0-9]*|"") echo "FAIL TRAINEE must be lowercase letters/digits, got '$TRAINEE'"; exit 2 ;; esac
+NS="mm-$TRAINEE"
+PREFIX="mm-$TRAINEE-"
+PURPOSE="truewatch-lab-middle-mile"
+PROFILE="${MM_PROFILE:-mm-local}"
+CTX="colima-$PROFILE"
+STATE="$ROOT/.tools/run/$TRAINEE"           # admin password, API key, source tokens (mode 0700)
+export PATH="$ROOT/.tools/bin:$PATH"
+export DOCKER_HOST="unix://$HOME/.colima/$PROFILE/docker.sock"   # only this profile's daemon, never 'default'
+k() { kubectl --context "$CTX" "$@"; }
+FAILS=0
+pass() { echo "PASS $*"; }
+fail() { echo "FAIL $*"; FAILS=$((FAILS + 1)); }
+
+# inventory: everything of this trainee that must not exist on an empty cluster. Prints PASS/FAIL per kind.
+inventory() {
+  local n
+  if k get namespace "$NS" >/dev/null 2>&1; then fail "namespace $NS exists"; else pass "no namespace $NS"; fi
+  n=$(k get pvc -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {.metadata.labels.Owner}{"\n"}{end}' \
+      | awk -v ns="$NS" -v p="$PREFIX" -v o="$TRAINEE" '$1 ~ "^"ns"/" || $1 ~ "/"p || $2 == o' | sort -u)
+  if [ -n "$n" ]; then fail "PVCs left: $(echo $n)"; else pass "no PVC of $TRAINEE (namespace $NS, name $PREFIX*, label Owner=$TRAINEE)"; fi
+  n=$(k get pv -o jsonpath='{range .items[*]}{.metadata.name} {.spec.claimRef.namespace}/{.spec.claimRef.name}{"\n"}{end}' \
+      | awk -v ns="$NS" -v p="$PREFIX" '$2 ~ "^"ns"/" || $2 ~ "/"p')
+  if [ -n "$n" ]; then fail "PVs left: $(echo $n)"; else pass "no PV bound to $TRAINEE claims"; fi
+  n=$(k get all,cm,secret,sa,role,rolebinding,job -A -l "Owner=$TRAINEE" -o name 2>/dev/null)
+  if [ -n "$n" ]; then fail "objects labelled Owner=$TRAINEE: $(echo $n)"; else pass "no object labelled Owner=$TRAINEE in any namespace"; fi
+  n=$(k get clusterrole,clusterrolebinding -l "Owner=$TRAINEE" -o name 2>/dev/null)
+  if [ -n "$n" ]; then fail "cluster-scoped objects: $(echo $n)"; else pass "no cluster-scoped object labelled Owner=$TRAINEE"; fi
+  n=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep "^$PREFIX" || true)
+  if [ -n "$n" ]; then fail "images left in profile $PROFILE: $(echo $n)"; else pass "no image $PREFIX* in profile $PROFILE"; fi
+  # k3s runs pods on this profile's docker: containers of finished Jobs stay (exited) until removed
+  n=$( (docker ps -a --filter "label=io.kubernetes.pod.namespace=$NS" --format '{{.Names}}'; \
+        docker ps -a --format '{{.Names}} {{.Image}}' | grep -E "(^| )$PREFIX" | cut -d' ' -f1) | sort -u)
+  if [ -n "$n" ]; then fail "containers left: $(echo $n)"; else pass "no container of $TRAINEE"; fi
+  if [ -e "$STATE" ]; then fail "local state $STATE exists"; else pass "no local state .tools/run/$TRAINEE"; fi
+}
+
+need_cluster() {
+  command -v kubectl >/dev/null || { echo "FAIL kubectl not in .tools/bin: run scripts/mm/fetch-kubectl.sh"; exit 1; }
+  k get --raw /readyz >/dev/null 2>&1 || { echo "FAIL cluster $CTX not reachable: run scripts/mm/cluster-up.sh"; exit 1; }
+  docker info >/dev/null 2>&1 || { echo "FAIL docker daemon of profile $PROFILE not reachable at $DOCKER_HOST"; exit 1; }
+}
+
+result() {
+  if [ "$FAILS" = 0 ]; then echo "RESULT PASS $1"; exit 0; else echo "RESULT FAIL $1 ($FAILS failing checks)"; exit 1; fi
+}
+
+# FlowPorts admin API through a port-forward that lives only as long as the calling script.
+FP_PORT="${FP_PORT:-18081}"
+pf_start() {
+  mkdir -p "$STATE"; chmod 0700 "$STATE"
+  exec_pf() { exec kubectl --context "$CTX" -n "$NS" port-forward svc/flowports "$FP_PORT:8080"; }
+  exec_pf >"$STATE/port-forward.log" 2>&1 &
+  PF_PID=$!
+  trap pf_stop EXIT
+  export FP_ADMIN="http://127.0.0.1:$FP_PORT"
+  for _ in $(seq 30); do curl -fs -o /dev/null "$FP_ADMIN/api/v1/setup" && return 0; sleep 1; done
+  echo "FAIL port-forward to svc/flowports did not answer"; return 1
+}
+pf_stop() { [ -n "${PF_PID:-}" ] && kill "$PF_PID" 2>/dev/null; PF_PID=; }
+
+# render: the local overlay with the trainee substituted (the overlay is written for t01).
+render() {
+  kubectl kustomize "$ROOT/k8s/overlays/local" | sed -e "s/mm-t01/mm-$TRAINEE/g" -e "s/Owner: t01\$/Owner: $TRAINEE/"
+}
+# job: fill a template from k8s/jobs/ (key=value pairs replace @KEY@) and apply it
+job_apply() {
+  local f=$1; shift; local s; s=$(sed "s/@TRAINEE@/$TRAINEE/g" "$ROOT/k8s/jobs/$f")
+  local kv; for kv in "$@"; do s=$(printf '%s' "$s" | sed "s/@${kv%%=*}@/${kv#*=}/g"); done
+  printf '%s\n' "$s" | k apply -f - >/dev/null
+}
+kafka_end() {  # end offset of lab-events (one partition)
+  k -n "$NS" exec kafka-0 -- /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic lab-events 2>/dev/null \
+    | awk -F: '{s+=$3} END {print s+0}'
+}
+kafka_dump() {  # whole topic up to the current end offset to $1, same line format as scripts/kafka-dump.sh
+  k -n "$NS" exec kafka-0 -- /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic lab-events \
+    --from-beginning --max-messages "$(kafka_end)" --timeout-ms 15000 --formatter-property print.timestamp=true --formatter-property print.offset=true \
+    >"$1" 2>/dev/null || true
+}

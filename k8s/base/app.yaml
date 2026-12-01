@@ -1,0 +1,59 @@
+# Test app (Java + Beacon, route A: OTLP to DataKit) with NetFlowScout as a sidecar: same pod, same network
+# namespace, capturing tcp port 8080 on eth0 (compose: network_mode service:app).
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+spec:
+  selector: {app.kubernetes.io/name: app}
+  ports: [{name: http, port: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: app}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: app}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: app
+          image: lab/app-java
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: OTEL_SERVICE_NAME, value: lab-app-java-a}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://datakit:9529/otel"}
+            - {name: OTEL_EXPORTER_OTLP_PROTOCOL, value: http/protobuf}
+            - {name: OTEL_LOGS_EXPORTER, value: otlp}
+            - {name: OTEL_METRICS_EXPORTER, value: none}
+            - {name: BEACON_SECURITY_ENABLED, value: "true"}
+            - {name: BEACON_SECURITY_ANALYSIS_SQL_DIALECT, value: ansi}
+            - {name: BEACON_SECURITY_LOCAL_OUTPUT_ENABLED, value: "true"}
+            - {name: BEACON_SECURITY_EVIDENCE_FILE, value: /evidence/evidence.jsonl}
+          # TCP, not HTTP: an HTTP probe adds a span and a wire event every few seconds.
+          readinessProbe:
+            tcpSocket: {port: 8080}
+            periodSeconds: 3
+          resources:
+            limits: {memory: 1Gi}
+        - name: nfs
+          image: lab/nfs
+          imagePullPolicy: Never
+          securityContext:
+            capabilities: {drop: [ALL], add: [NET_RAW, NET_ADMIN]}
+          command: ["sh", "-c", "mkdir -p /work/run /work/var && (/opt/nfs/bin/netflowscout run --config /cfg/netflowscout.json &) && sleep 3 && exec /opt/nfs/bin/netflowscout analyze --config /cfg/netflowscout.json"]
+          env:
+            - name: NETFLOWSCOUT_DATAWAY_TOKEN
+              valueFrom: {secretKeyRef: {name: fp-tokens, key: NETFLOWSCOUT_DATAWAY_TOKEN}}
+          resources:
+            limits: {memory: 512Mi}
+          volumeMounts: [{name: work, mountPath: /work}]
+      volumes:
+        - name: work
+          emptyDir: {medium: Memory, sizeLimit: 256Mi}

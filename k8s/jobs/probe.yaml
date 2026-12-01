@@ -1,0 +1,23 @@
+# Story probe (3 requests + 3 CEF lines). Applied by scripts/mm/probe.sh with @TRAINEE@ and @MARKER@ filled in.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: probe-@MARKER@
+  namespace: mm-@TRAINEE@
+  labels: {Owner: "@TRAINEE@", Purpose: truewatch-lab-middle-mile}
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels: {Owner: "@TRAINEE@", Purpose: truewatch-lab-middle-mile}
+    spec:
+      restartPolicy: Never
+      enableServiceLinks: false
+      containers:
+        - name: probe
+          image: mm-@TRAINEE@-probe:local
+          imagePullPolicy: Never
+          args: ["/p/probe.py"]
+          env:
+            - {name: MODE, value: story}
+            - {name: ROUTE, value: "@MARKER@"}

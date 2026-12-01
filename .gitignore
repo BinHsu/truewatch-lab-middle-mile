@@ -8,3 +8,5 @@ app/java/lib/
 # run output
 out/
 __pycache__/
+# local pinned tools and k8s run state (scripts/mm/fetch-kubectl.sh, scripts/mm/up.sh)
+.tools/

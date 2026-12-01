@@ -1,0 +1,18 @@
+# Local overlay for one trainee on the colima profile mm-local. For another trainee, copy this directory and
+# change the three marked values (namespace, Owner, image names), or run the scripts with TRAINEE=<name>:
+# scripts/mm/up.sh renders this overlay with the trainee substituted.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mm-t01                                   # mm-<trainee>
+resources:
+  - ../../base
+labels:
+  - pairs:
+      Owner: t01                                    # <trainee>
+      Purpose: truewatch-lab-middle-mile
+    includeSelectors: false
+    includeTemplates: true
+images:                                             # built locally by scripts/mm/up.sh: mm-<trainee>-<name>
+  - {name: lab/flowports, newName: mm-t01-flowports, newTag: "0.5.6"}
+  - {name: lab/nfs, newName: mm-t01-nfs, newTag: 0.3.0-dev}
+  - {name: lab/app-java, newName: mm-t01-app-java, newTag: local}
