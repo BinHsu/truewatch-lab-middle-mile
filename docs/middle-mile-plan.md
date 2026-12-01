@@ -6,7 +6,7 @@ piece, ends with three checks that print `PASS` or `FAIL`, and ends with a short
 
 | Week | Where it runs | Days | Lab |
 |---|---|---|---|
-| 1 | Docker Compose on the trainee's laptop | Day 1-5 | [the first-mile lab](https://github.com/BinHsu/truewatch-lab-first-mile), as it is (frozen) |
+| 1 | Docker Compose on the trainee's laptop | Day 1-5 | [truewatch-lab-first-mile](https://github.com/BinHsu/truewatch-lab-first-mile), as it is (frozen) |
 | 2 | Local Kubernetes (colima with k3s, profile `mm-local`) | Day 6-10 | this repository, `k8s/overlays/local` |
 | 3 | AWS: an EKS cluster the trainee builds, runs and deletes in the AWS account their company gives them | Day 11-15 | this repository, `k8s/overlays/eks` (planned, see [gap-list.md](gap-list.md)) |
 
