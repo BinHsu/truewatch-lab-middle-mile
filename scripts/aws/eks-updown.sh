@@ -119,7 +119,15 @@ down() {
       a eks delete-nodegroup --cluster-name "$CLUSTER" --nodegroup-name "$NG" >/dev/null 2>&1 || true
       a eks wait nodegroup-deleted --cluster-name "$CLUSTER" --nodegroup-name "$NG"; step "node group $NG deleted"
     fi
-    a eks delete-cluster --name "$CLUSTER" >/dev/null 2>&1 || true
+    # Do not swallow delete-cluster errors (2026-12-04 real run: the error was hidden and the waiter then failed on
+    # "ACTIVE"). Right after a node group is deleted EKS may still answer ResourceInUseException: retry that briefly.
+    local i
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+      if out=$(a eks delete-cluster --name "$CLUSTER" 2>&1 >/dev/null); then break; fi
+      missing "$out" && break
+      grep -q ResourceInUseException <<<"$out" && [ "$i" -lt 10 ] || die "delete-cluster $CLUSTER: $out"
+      step "delete-cluster not accepted yet ($(head -1 <<<"$out")), retry $i in 30 s"; sleep 30
+    done
     a eks wait cluster-deleted --name "$CLUSTER"; step "cluster $CLUSTER deleted"
   fi
   if out=$(a ec2 describe-launch-templates --launch-template-names "$LT" --output text \

@@ -347,6 +347,12 @@ want = ["eks delete-nodegroup", "eks delete-cluster", "ec2 delete-launch-templat
         "iam delete-role", "iam detach-role-policy", "iam delete-role"]
 check("updown down: node group, cluster, launch template, then both roles (policies detached first)",
       code == 0 and ops_w == want, "\n".join(ops_w) + "\n" + out)
+# 2026-12-04 real run: delete-cluster failed, its error was thrown away (>/dev/null 2>&1 || true) and the run went on.
+code, out, calls = run("eks-updown.sh", DOWN, env_extra={"FAKE_AWS_FAIL": "eks delete-cluster"}, args=["down"])
+ops_w = [" ".join(x[:2]) for x in writes_of(calls)]
+check("updown down: a failing delete-cluster stops with its error, nothing deleted after it",
+      code == 1 and "AccessDenied" in out and ops_w == ["eks delete-nodegroup", "eks delete-cluster"],
+      "\n".join(ops_w) + "\n" + out)
 fx = copy.deepcopy(DOWN)
 fx["eks__describe-cluster__text"] = {"__by__": {"--name": {C: {"cluster.tags.Owner": "alice"}}}}
 code, out, calls = run("eks-updown.sh", fx, args=["down"])
