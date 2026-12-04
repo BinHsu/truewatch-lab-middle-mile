@@ -213,12 +213,18 @@ Other people's resources in the same account are out of scope: not listed, not r
 
 Rules for every AWS day:
 
-- Region: the one the course names. Every resource is `mm-<trainee>-...` and tagged `Owner=<trainee>`,
-  `Purpose=truewatch-lab-middle-mile`.
+- Region: the one the course names (`us-east-1` unless the cohort is told otherwise; `AWS_REGION` overrides it).
+  Every AWS resource is `tw-mile-<trainee>-...` (the cluster of chapter 11 is `tw-mile-<trainee>-c11`; eksctl puts
+  `eksctl-` in front of the stacks and roles it names) and tagged `Owner=<trainee>`,
+  `Purpose=truewatch-lab-middle-mile`, `tw-poc=mile-week3`. Week 2's `mm-<trainee>` names stay inside Kubernetes.
 - Smallest node group that runs the lab; delete the cluster the same day. A cluster left overnight is a FAIL of that
   day's verify-empty.
-- check-clean and verify-empty on AWS look for the prefix and tags across: EKS clusters, node groups, EC2 instances,
-  load balancers, EBS volumes, ENIs, NAT gateways, Elastic IPs, S3 buckets, CloudWatch log groups.
+- check-clean and verify-empty on AWS (`scripts/aws/`) look for the prefix and tags across: EKS clusters, node groups,
+  EC2 instances, EBS volumes, ENIs, NAT gateways, Elastic IPs, VPCs, internet gateways, security groups, launch
+  templates, load balancers, CloudWatch log groups, CloudFormation stacks, S3 buckets, IAM roles and instance
+  profiles. Resources the tools create without our tags (EKS control-plane ENIs, CNI ENIs, CSI volumes, Kubernetes
+  load balancers) are found by the cluster name in their tags or description. `python3 scripts/aws/test/selftest.py`
+  proves offline that each type FAILs on a leftover and PASSes on an account holding only other people's resources.
 - Our observation uses only read/list calls filtered by that prefix and those tags.
 - Cost per tag needs the `Owner` tag activated as a cost-allocation tag in the account. That is an account setting
   for the account's administrators to decide; until then, cost per step is estimated from instance hours.
@@ -226,8 +232,10 @@ Rules for every AWS day:
 ### Day 11: An empty EKS cluster, up and down
 
 - **Goal**: create an EKS cluster with tags, see it, delete it, and prove it gone before running anything on it.
-- **Trainee steps**: AWS check-clean; create cluster + one small node group (`eksctl` or Terraform, tags on every
-  resource); `kubectl get nodes`; delete; AWS verify-empty.
+- **Trainee steps**: `scripts/aws/check-credentials.sh`; `scripts/aws/check-clean.sh`; `scripts/aws/fetch-eksctl.sh`
+  once; `scripts/aws/eks-updown.sh up` (applies `k8s/eks/ch11-cluster.yaml`: one t4g.small arm64 node, no NAT
+  gateway, tags on every resource, then `kubectl get nodes`); `scripts/aws/eks-updown.sh down`;
+  `scripts/aws/verify-empty.sh`.
 - **Checks**: check-clean `RESULT PASS`; load-ramp: not applicable (record cluster create and delete time instead);
   verify-empty `RESULT PASS` with each resource type listed `PASS no <type> tagged Owner=<you>`.
 - **Not covered**: networking beyond the default VPC layout the tool creates; private clusters.

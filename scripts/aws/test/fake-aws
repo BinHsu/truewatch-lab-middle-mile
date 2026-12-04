@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Offline stand-in for the aws CLI, used only by scripts/aws/test/selftest.py. Never calls AWS.
+
+Answers `aws <service> <op> ...` from $FAKE_AWS_DIR/<service>__<op>.json:
+  {"__default__": <response>, "__by__": {"--option": {"<value>": <response>}}}
+or a bare response. When an option listed under __by__ is on the command line, the response for its value is used;
+an unknown value answers like AWS does for a missing object (exit 254, "...NotFound..."). A missing file answers {}.
+With --output text, <service>__<op>__text.json maps the --query string to the text to print.
+$FAKE_AWS_FAIL="<service> <op>" makes that call fail (exit 254, AccessDenied). Every call is appended to
+$FAKE_AWS_LOG so the self-test can prove the checks only read.
+"""
+import json
+import os
+import sys
+
+argv = sys.argv[1:]
+svc, op = (argv + ["", ""])[:2]
+with open(os.environ["FAKE_AWS_LOG"], "a") as f:
+    f.write(" ".join(argv) + "\n")
+if svc == "--version":
+    print("aws-cli/0.0.0-fake")
+    sys.exit(0)
+if os.environ.get("FAKE_AWS_FAIL") == f"{svc} {op}":
+    print(f"An error occurred (AccessDenied) when calling {op}: fake denial", file=sys.stderr)
+    sys.exit(254)
+d = os.environ["FAKE_AWS_DIR"]
+
+
+def opt(name):
+    return argv[argv.index(name) + 1] if name in argv else None
+
+
+if opt("--output") == "text":
+    p = os.path.join(d, f"{svc}__{op}__text.json")
+    table = json.load(open(p)) if os.path.exists(p) else {}
+    q = opt("--query")
+    if q not in table:
+        print(f"fake-aws: no text answer for {svc} {op} --query {q}", file=sys.stderr)
+        sys.exit(253)
+    print(table[q])
+    sys.exit(0)
+p = os.path.join(d, f"{svc}__{op}.json")
+fx = json.load(open(p)) if os.path.exists(p) else {}
+resp = fx
+if isinstance(fx, dict) and ("__by__" in fx or "__default__" in fx):
+    resp = fx.get("__default__", {})
+    for o, table in fx.get("__by__", {}).items():
+        v = opt(o)
+        if v is None:
+            continue
+        if v not in table:
+            print(f"An error occurred (ResourceNotFoundException) when calling {op}: {v} NotFound", file=sys.stderr)
+            sys.exit(254)
+        resp = table[v]
+        break
+print(json.dumps(resp))
