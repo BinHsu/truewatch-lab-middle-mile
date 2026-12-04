@@ -98,6 +98,9 @@ job_apply() {
   local kv; for kv in "$@"; do s=$(printf '%s' "$s" | sed "s/@${kv%%=*}@/${kv#*=}/g"); done
   # on EKS: probe image from ECR, arm64 node, and never on the app's node (chapter 14 sees the request on the wire)
   [ "$MM_TARGET" = eks ] && s=$(printf '%s\n' "$s" | python3 -I "$ROOT/scripts/aws/eks-job.py" "$REGISTRY" "$TRAINEE")
+  # A Job's pod template cannot change and a finished Job is not re-run by apply: a second probe with the same marker
+  # silently reused the first run's Job and logs (real run 2026-12-04, probe c2 at 19:39 read the 19:12 output).
+  printf '%s\n' "$s" | k delete -f - --ignore-not-found --wait=true >/dev/null 2>&1
   printf '%s\n' "$s" | k apply -f - >/dev/null
 }
 kafka_end() {  # end offset of lab-events (one partition)
