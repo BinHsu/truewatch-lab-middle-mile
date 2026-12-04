@@ -80,10 +80,20 @@ BASE = {
     "autoscaling__describe-auto-scaling-groups": {"AutoScalingGroups": [
         {"AutoScalingGroupName": "eks-prod-ng-1a2b", "Tags": [{"Key": "eks:cluster-name", "Value": "prod-api"}]},
         {"AutoScalingGroupName": "eks-tw-mile-t02-c11-ng1-3c4d", "Tags": []}]},
+    # chapter 12-14 types: other people's ECR repositories and flow logs
+    "ecr__describe-repositories": {"__default__": {"repositories": [{"repositoryName": "prod-api-images"},
+                                                                    {"repositoryName": "tw-mile-t02-c12-flowports"}]},
+                                   "__by__": {"--repository-names": {}}},
+    "ec2__describe-flow-logs": {"FlowLogs": [
+        {"FlowLogId": "fl-other1", "LogGroupName": "prod-vpc-flows", "Tags": []},
+        {"FlowLogId": "fl-other2", "LogGroupName": "tw-mile-t02-c14-flowlogs",
+         "DeliverLogsPermissionArn": f"arn:aws:iam::{ACCT}:role/tw-mile-t02-c14-flowlogs-role",
+         "Tags": tags(Owner="t02", Purpose="truewatch-lab-middle-mile")}]},
 }
 OTHER_IDS = ["prod-api", "tw-mile-t02", "tw-mile-t011", "i-other", "vol-other", "eni-other", "nat-other",
              "eipalloc-other", "vpc-other", "igw-other", "sg-other", "lt-other", "k8s-prod-web", "prod-logs",
-             "AWSServiceRole", "prod-node", "eks-other1", "eks-prod-ng"]
+             "AWSServiceRole", "prod-node", "eks-other1", "eks-prod-ng", "fl-other", "prod-api-images"]
+C12 = "tw-mile-t01-c12"
 
 
 def add(fx, key, item, path):
@@ -188,6 +198,32 @@ LEFTOVERS = [
         ["AutoScalingGroups"]), "FAIL Auto Scaling groups left: asg-x"),
     ("tagged resource of an uncovered type", m_tagged(f"arn:aws:kms:us-east-1:{ACCT}:key/abc"),
      "FAIL other resources tagged Owner=t01"),
+    # chapter 12: the ECR repositories and the Kafka volume made by the EBS CSI driver (StorageClass tags)
+    ("ECR repository (course name)", lambda fx: fx["ecr__describe-repositories"]["__default__"]["repositories"].append(
+        {"repositoryName": f"{C12}-flowports"}), f"FAIL ECR repositories left: {C12}-flowports"),
+    ("ECR repository found only by the tag index", lambda fx: (
+        m_tagged(f"arn:aws:ecr:us-east-1:{ACCT}:repository/renamed-repo")(fx),
+        fx["ecr__describe-repositories"]["__by__"]["--repository-names"].__setitem__("renamed-repo", {"repositories": [{}]})),
+     "FAIL ECR repositories left: renamed-repo"),
+    ("EBS volume of the Kafka PVC (StorageClass tags only)", lambda fx: add(fx, "ec2__describe-volumes", {
+        "VolumeId": "vol-kafka", "State": "available",
+        "Tags": tags(Owner="t01", Purpose="truewatch-lab-middle-mile", Name=f"{C12}-kafka")}, ["Volumes"]),
+     "FAIL EBS volumes left: vol-kafka"),
+    # chapter 14: flow logs, by tag, or untagged but delivering into our log group / with our role
+    ("VPC flow log (Owner+Purpose)", lambda fx: add(fx, "ec2__describe-flow-logs", {
+        "FlowLogId": "fl-ours1", "LogGroupName": "x", "Tags": OURS}, ["FlowLogs"]), "FAIL VPC flow logs left: fl-ours1"),
+    ("VPC flow log untagged, into our log group", lambda fx: add(fx, "ec2__describe-flow-logs", {
+        "FlowLogId": "fl-ours2", "LogGroupName": "tw-mile-t01-c14-flowlogs", "Tags": []}, ["FlowLogs"]),
+     "FAIL VPC flow logs left: fl-ours2"),
+    ("VPC flow log untagged, with our delivery role", lambda fx: add(fx, "ec2__describe-flow-logs", {
+        "FlowLogId": "fl-ours3", "LogGroupName": "elsewhere",
+        "DeliverLogsPermissionArn": f"arn:aws:iam::{ACCT}:role/tw-mile-t01-c14-flowlogs-role", "Tags": []}, ["FlowLogs"]),
+     "FAIL VPC flow logs left: fl-ours3"),
+    ("CloudWatch log group of chapter 14", lambda fx: add(fx, "logs__describe-log-groups", {
+        "logGroupName": "tw-mile-t01-c14-flowlogs"}, ["logGroups"]), "FAIL CloudWatch log groups left: tw-mile-t01-c14-flowlogs"),
+    ("IAM role of the EBS CSI driver", lambda fx: add(fx, "iam__list-roles", {"RoleName": f"{C12}-ebs-csi-role"}, ["Roles"]),
+     f"FAIL IAM roles left: {C12}-ebs-csi-role"),
+    ("ECR tag-index lag (describe says gone)", m_tagged(f"arn:aws:ecr:us-east-1:{ACCT}:repository/{C12}-nfs"), None),
     # controls that must stay PASS
     ("terminated instance is not a leftover", m_instance("terminated"), None),
     ("deleted NAT gateway is not a leftover", m_nat("deleted"), None),
@@ -238,7 +274,7 @@ check("base (only other people's resources): verify-empty RESULT PASS, exit 0",
 leaked = [i for i in OTHER_IDS if i in out]
 check("base: no other person's resource printed", not leaked, f"printed: {leaked}\n{out}")
 n_pass = sum(1 for line in out.splitlines() if line.startswith("PASS no "))
-check(f"base: one PASS line per resource type ({n_pass}, want 18)", n_pass == 18, out)
+check(f"base: one PASS line per resource type ({n_pass}, want 20)", n_pass == 20, out)
 
 for name, mut, want in LEFTOVERS:
     fx = copy.deepcopy(BASE)
@@ -364,6 +400,235 @@ fx.update({"eks__describe-cluster__text": {"__by__": {"--name": {}}},
            "iam__get-role": {"__by__": {"--role-name": {}}}})
 code, out, calls = run("eks-updown.sh", fx, args=["down"])
 check("updown down on an empty account: exit 0, no write (re-runnable)", code == 0 and not writes_of(calls), out)
+
+# ---- chapter 12: CHAPTER=12 eks-updown.sh (EBS CSI role, ECR repositories, add-ons, 2 nodes)
+UP12 = copy.deepcopy(UP)
+UP12["ecr__describe-repositories"] = {"__by__": {"--repository-names": {}}}
+UP12["eks__describe-addon"] = {"__by__": {"--addon-name": {}}}
+code, out, calls = run("eks-updown.sh", UP12, env_extra={"CHAPTER": "12"}, args=["up"])
+w = writes_of(calls)
+ops_w = [" ".join(x[:2]) for x in w]
+want = (["iam create-role", "iam attach-role-policy", "iam create-role"] + ["iam attach-role-policy"] * 3
+        + ["iam create-role", "iam attach-role-policy"] + ["ecr create-repository"] * 4
+        + ["ec2 create-launch-template", "eks create-cluster", "eks create-nodegroup", "eks create-addon", "eks create-addon"])
+check("updown up CHAPTER=12: exit 0 and writes roles x3, ECR x4, launch template, cluster, node group, add-ons x2",
+      code == 0 and ops_w == want, "\n".join(ops_w) + "\n" + out)
+names = [x[x.index(o) + 1] for x in w for o in ("--role-name", "--launch-template-name", "--name", "--nodegroup-name",
+                                                 "--repository-name") if o in x]
+check(f"updown up CHAPTER=12: every created name starts with {C12} ({len(names)} names)",
+      names and all(n.startswith(C12) for n in names), str(names))
+j = {" ".join(x[:2]) + ":" + str(k): " ".join(x) for k, x in enumerate(w)}
+ebs_role = next((" ".join(x) for x in w if x[1] == "create-role" and f"{C12}-ebs-csi-role" in x), "")
+ebs_pol = [" ".join(x) for x in w if x[1] == "attach-role-policy" and f"{C12}-ebs-csi-role" in x]
+check("updown up CHAPTER=12: EBS CSI role trusts pods.eks.amazonaws.com with sts:TagSession, only AmazonEBSCSIDriverPolicy",
+      "pods.eks.amazonaws.com" in ebs_role and "sts:TagSession" in ebs_role
+      and ebs_pol == [f"iam attach-role-policy --role-name {C12}-ebs-csi-role --policy-arn "
+                      "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"], ebs_role + "\n" + str(ebs_pol))
+ng = next((" ".join(x) for x in w if x[1] == "create-nodegroup"), "")
+check("updown up CHAPTER=12: node group 2 x t4g.medium arm64", "minSize=2,maxSize=2,desiredSize=2" in ng
+      and "--instance-types t4g.medium" in ng and "AL2023_ARM_64_STANDARD" in ng, ng)
+addons = [" ".join(x) for x in w if x[1] == "create-addon"]
+check("updown up CHAPTER=12: pod identity agent, then the EBS CSI driver bound to its role through Pod Identity",
+      len(addons) == 2 and "--addon-name eks-pod-identity-agent" in addons[0]
+      and "--addon-name aws-ebs-csi-driver" in addons[1]
+      and f"serviceAccount=ebs-csi-controller-sa,roleArn=arn:aws:iam::{ACCT}:role/{C12}-ebs-csi-role" in addons[1]
+      and all("Owner=t01" in x for x in addons), "\n".join(addons))
+repos = [" ".join(x) for x in w if x[1] == "create-repository"]
+check("updown up CHAPTER=12: ECR repositories tagged, scan off, no other options",
+      len(repos) == 4 and all("Value=t01" in r and "scanOnPush=false" in r for r in repos), "\n".join(repos))
+fx = copy.deepcopy(UP12)
+fx["ecr__describe-repositories"] = {"__by__": {"--repository-names": {f"{C12}-flowports": {"repositories": [{}]}}}}
+fx["ecr__describe-repositories__text"] = {"__by__": {"--repository-names": {
+    f"{C12}-flowports": {"repositories[0].repositoryArn": "arn:aws:ecr:us-east-1:1:repository/x"}}}}
+fx["ecr__list-tags-for-resource__text"] = {"tags[?Key=='Owner'].Value": "alice"}
+code, out, calls = run("eks-updown.sh", fx, env_extra={"CHAPTER": "12"}, args=["up"])
+check("updown up CHAPTER=12: a same-named ECR repository owned by someone else stops it before the cluster",
+      code == 1 and "not ours" in out and not any(x[1] in ("create-cluster", "create-repository") for x in writes_of(calls)),
+      out)
+code, out, calls = run("eks-updown.sh", UP, env_extra={"CHAPTER": "13"}, args=["up"])
+check("updown: CHAPTER=13 is refused (chapters 13-15 reuse the chapter-12 cluster), no AWS call",
+      code == 2 and not calls, out)
+
+REPO_TXT = {"__by__": {"--repository-names": {f"{C12}-{r}": {"repositories[0].repositoryArn": f"arn:aws:ecr:x:1:repository/{r}"}
+                                              for r in ("flowports", "nfs", "probe", "app-java")}}}
+DOWN12 = {
+    "sts__get-caller-identity__text": BASE["sts__get-caller-identity__text"],
+    "eks__describe-cluster__text": {"__by__": {"--name": {C12: {"cluster.tags.Owner": "t01"}}}},
+    "eks__describe-nodegroup": {"__by__": {"--nodegroup-name": {f"{C12}-ng1": {"nodegroup": {}}}}},
+    "ec2__describe-launch-templates__text": {"__by__": {"--launch-template-names": {
+        f"{C12}-lt": {"LaunchTemplates[0].Tags[?Key=='Owner'].Value": "t01"}}}},
+    "iam__get-role": {"__by__": {"--role-name": {f"{C12}-cluster-role": {}, f"{C12}-node-role": {}, f"{C12}-ebs-csi-role": {}}}},
+    "iam__list-role-tags__text": {"Tags[?Key=='Owner'].Value": "t01"},
+    "iam__list-attached-role-policies__text": {"AttachedPolicies[].PolicyArn": "arn:aws:iam::aws:policy/X"},
+    "iam__list-instance-profiles-for-role__text": {"InstanceProfiles[].InstanceProfileName": ""},
+    "ec2__describe-volumes__text": {"Volumes[].VolumeId": "vol-left1"},
+    "ecr__describe-repositories": {"__by__": {"--repository-names": {f"{C12}-{r}": {"repositories": [{}]}
+                                                                     for r in ("flowports", "nfs", "probe", "app-java")}}},
+    "ecr__describe-repositories__text": REPO_TXT,
+    "ecr__list-tags-for-resource__text": {"tags[?Key=='Owner'].Value": "t01"},
+    # chapter 14 down, called first: nothing of chapter 14 exists
+    "ec2__describe-flow-logs__text": {"FlowLogs[?Tags[?Key=='Owner'&&Value=='t01']].FlowLogId": "", "FlowLogs[].FlowLogId": ""},
+    "logs__describe-log-groups__text": {"logGroups[?logGroupName=='tw-mile-t01-c14-flowlogs'].logGroupName": ""},
+}
+code, out, calls = run("eks-updown.sh", DOWN12, env_extra={"CHAPTER": "12"}, args=["down"])
+w = writes_of(calls)
+ops_w = [" ".join(x[:2]) for x in w]
+want = (["eks delete-nodegroup", "eks delete-cluster", "ec2 delete-volume"] + ["ecr delete-repository"] * 4
+        + ["ec2 delete-launch-template"] + ["iam detach-role-policy", "iam delete-role"] * 3)
+check("updown down CHAPTER=12: node group, cluster, leftover volume, ECR x4, launch template, roles x3",
+      code == 0 and ops_w == want, "\n".join(ops_w) + "\n" + out)
+dv = [c for c in calls if "describe-volumes" in c]
+check("updown down CHAPTER=12: leftover volumes are chosen by Owner AND Purpose tags and status available only",
+      dv and all(f"Name=tag:Owner,Values=t01" in c and "Name=tag:Purpose,Values=truewatch-lab-middle-mile" in c
+                 and "Name=status,Values=available" in c for c in dv), "\n".join(dv))
+check("updown down CHAPTER=12: ECR repositories deleted with --force (images included), only course names",
+      all("--force" in " ".join(x) and x[x.index("--repository-name") + 1].startswith(C12) for x in w
+          if x[1] == "delete-repository"), "\n".join(" ".join(x) for x in w))
+fx = copy.deepcopy(DOWN12)
+fx["ecr__list-tags-for-resource__text"] = {"tags[?Key=='Owner'].Value": "alice"}
+code, out, calls = run("eks-updown.sh", fx, env_extra={"CHAPTER": "12"}, args=["down"])
+check("updown down CHAPTER=12: a same-named ECR repository owned by someone else is not deleted, nothing after it",
+      code == 1 and "not ours" in out and not any(x[1] in ("delete-repository", "delete-role", "delete-launch-template")
+                                                for x in writes_of(calls)), out)
+
+# ---- chapter 14: c14-flowlogs.sh up / down
+LG = "tw-mile-t01-c14-flowlogs"
+FR = "tw-mile-t01-c14-flowlogs-role"
+UP14 = {
+    "sts__get-caller-identity__text": BASE["sts__get-caller-identity__text"],
+    "logs__describe-log-groups__text": {f"logGroups[?logGroupName=='{LG}'].logGroupName": ""},
+    "iam__get-role": {"__by__": {"--role-name": {}}},
+    "ec2__describe-instances__text": {"Reservations[].Instances[].InstanceId": "i-n1\ti-n2"},
+    "ec2__describe-network-interfaces__text": {"NetworkInterfaces[].NetworkInterfaceId": "eni-1\teni-2\teni-3"},
+    "ec2__describe-flow-logs__text": {"FlowLogs[].ResourceId": "eni-1"},
+    "ec2__create-flow-logs__text": {"Unsuccessful[].Error.Message": ""},
+}
+code, out, calls = run("c14-flowlogs.sh", UP14, args=["up"])
+w = writes_of(calls)
+ops_w = [" ".join(x[:2]) for x in w]
+check("c14 up: log group, retention, role, inline policy, flow logs for the 2 interfaces without one",
+      code == 0 and ops_w == ["logs create-log-group", "logs put-retention-policy", "iam create-role", "iam put-role-policy",
+                              "ec2 create-flow-logs"], "\n".join(ops_w) + "\n" + out)
+cf = next((x for x in w if x[1] == "create-flow-logs"), [])
+ids = cf[cf.index("--resource-ids") + 1:cf.index("--traffic-type")] if cf else []
+check("c14 up: flow logs only on the node interfaces (eni-2 eni-3), NetworkInterface type, tagged, into our log group",
+      ids == ["eni-2", "eni-3"] and "NetworkInterface" in cf and LG in cf and "Value=t01" in " ".join(cf)
+      and f"role/{FR}" in " ".join(cf), " ".join(cf))
+di = [c for c in calls if "describe-instances" in c]
+check("c14 up: node instances found by the cluster tag of tw-mile-t01-c12",
+      di and all("Name=tag:eks:cluster-name,Values=tw-mile-t01-c12" in c for c in di), "\n".join(di))
+pol = next((" ".join(x) for x in w if x[1] == "put-role-policy"), "")
+cr = next((" ".join(x) for x in w if x[1] == "create-role"), "")
+check("c14 up: role trusted by vpc-flow-logs only (own account), inline policy writes only to our log group",
+      "vpc-flow-logs.amazonaws.com" in cr and f'"aws:SourceAccount":"{ACCT}"' in cr
+      and f"log-group:{LG}" in pol and pol.count('"Resource":"*"') == 1 and '"logs:DescribeLogGroups","Resource":"*"' in pol,
+      cr + "\n" + pol)
+fx = copy.deepcopy(UP14)
+fx["ec2__describe-instances__text"] = {"Reservations[].Instances[].InstanceId": ""}
+code, out, calls = run("c14-flowlogs.sh", fx, args=["up"])
+check("c14 up without running nodes: stops before any flow log", code == 1 and "no running node" in out
+      and not any(x[1] == "create-flow-logs" for x in writes_of(calls)), out)
+DOWN14 = {
+    "ec2__describe-flow-logs__text": {"FlowLogs[?Tags[?Key=='Owner'&&Value=='t01']].FlowLogId": "fl-1",
+                                      "FlowLogs[].FlowLogId": "fl-1\tfl-2"},
+    "ec2__delete-flow-logs__text": {"Unsuccessful[].Error.Message": ""},
+    "logs__describe-log-groups__text": {f"logGroups[?logGroupName=='{LG}'].logGroupName": LG},
+    "iam__get-role": {"__by__": {"--role-name": {FR: {}}}},
+    "iam__list-role-tags__text": {"Tags[?Key=='Owner'].Value": "t01"},
+    "iam__list-role-policies__text": {"PolicyNames[]": "write-own-log-group"},
+}
+code, out, calls = run("c14-flowlogs.sh", DOWN14, args=["down"])
+w = writes_of(calls)
+ops_w = [" ".join(x[:2]) for x in w]
+check("c14 down: flow logs (by tag and by log group, once each), log group, inline policy, role",
+      code == 0 and ops_w == ["ec2 delete-flow-logs", "logs delete-log-group", "iam delete-role-policy", "iam delete-role"]
+      and w[0][w[0].index("--flow-log-ids") + 1:w[0].index("--flow-log-ids") + 3] == ["fl-1", "fl-2"],
+      "\n".join(" ".join(x) for x in w) + "\n" + out)
+fx = copy.deepcopy(DOWN14)
+fx["iam__list-role-tags__text"] = {"Tags[?Key=='Owner'].Value": "alice"}
+code, out, calls = run("c14-flowlogs.sh", fx, args=["down"])
+check("c14 down: a same-named role owned by someone else is not deleted",
+      code == 1 and "not ours" in out and not any(x[1] in ("delete-role", "delete-role-policy") for x in writes_of(calls)), out)
+
+
+# ---- pure helpers: flowlog join, latency, the EKS job transform, the EKS overlay render
+def py(script, args, stdin=""):
+    r = subprocess.run([sys.executable, "-I", os.path.join(REPO, script), *args], input=stdin, capture_output=True,
+                       text=True, timeout=60)
+    return r.returncode, r.stdout + r.stderr
+
+
+d = tempfile.mkdtemp(prefix="aws-selftest-py-")
+try:
+    dump = os.path.join(d, "dump.txt")
+    with open(dump, "w") as f:
+        for off, (tid, ip, port) in enumerate([("5eedc1aa", "10.0.1.5", "40001"), ("5eedc1bb", "10.0.1.5", "40002"),
+                                               ("deadbeef", "10.0.1.9", "40009")]):
+            f.write(f"CreateTime:1\tOffset:{off}\t" + json.dumps({"measurement": "netflowscout", "tags": {
+                "nfs_event": "http_request", "trace_id": tid, "client_ip": ip, "client_port": port}}) + "\n")
+    ev = os.path.join(d, "ev.json")
+    rec = lambda s, sp, dp="8080", proto="6": {"message": f"2 {ACCT} eni-2 {s} 10.0.2.7 {sp} {dp} {proto} 5 600 1 61 ACCEPT OK"}
+    json.dump({"events": [rec("10.0.1.5", "40001"), rec("10.0.1.5", "40002")]}, open(ev, "w"))
+    code, out = py("scripts/aws/flowlog-join.py", [dump, ev, "--trace-prefix", "5eedc1"])
+    check("flowlog-join: both probe requests found by client IP + port, account id not printed",
+          code == 0 and "2/2 probe requests found" in out and ACCT not in out, out)
+    json.dump({"events": [rec("10.0.1.5", "40001"), rec("10.0.1.5", "40002", dp="9092"), rec("10.0.1.5", "40002", proto="17")]},
+              open(ev, "w"))
+    code, out = py("scripts/aws/flowlog-join.py", [dump, ev, "--trace-prefix", "5eedc1"])
+    check("flowlog-join: a record to another port or over UDP does not count (1/2, exit 1)",
+          code == 1 and "1/2 probe requests found" in out, out)
+    code, out = py("scripts/aws/flowlog-join.py", [dump, ev, "--trace-prefix", "5eedff"])
+    check("flowlog-join: no probe request of that marker is a failure, not a pass", code == 1 and "0/0" in out, out)
+finally:
+    shutil.rmtree(d)
+lines = ('CreateTime:1700000000150\t{"timestamp":1700000000000000000,"tags":{"cef_probe_run":"ramp-s1-x-000001"}}\n'
+         'CreateTime:1700000000400\t{"timestamp":1700000000100000000,"tags":{"cef_probe_run":"ramp-s1-x-000002"}}\n'
+         'CreateTime:9\t{"timestamp":0,"tags":{"cef_probe_run":"ramp-s2-x-000001"}}\n')
+code, out = py("scripts/mm/latency.py", ["ramp-s1-x-"], lines)
+check("latency: CreateTime - rt per record of the step only (150 and 300 ms)", code == 0 and out.strip() ==
+      "p50 150 ms p95 300 ms max 300 ms n 2", out)
+code, out = py("scripts/mm/latency.py", ["ramp-s9-"], lines)
+check("latency: no record of the step is a failure", code == 1, out)
+job = open(os.path.join(REPO, "k8s/jobs/probe.yaml")).read().replace("@TRAINEE@", "t01").replace("@MARKER@", "c1")
+code, out = py("scripts/aws/eks-job.py", ["reg.example", "t01"], job)
+check("eks-job: probe image from ECR, IfNotPresent, arm64, anti-affinity to the app pod",
+      code == 0 and "image: reg.example/tw-mile-t01-c12-probe:local" in out and "imagePullPolicy: IfNotPresent" in out
+      and "kubernetes.io/arch: arm64" in out and "app.kubernetes.io/name: app" in out and "Never\n" not in out.replace(
+          "restartPolicy: Never\n", ""), out)
+code, out = py("scripts/aws/eks-job.py", ["reg.example", "t01"], job.replace("imagePullPolicy: Never", ""))
+check("eks-job: a template without the expected lines is refused, not half converted", code == 1, out)
+
+kubectl = os.path.join(REPO, ".tools/bin/kubectl")
+if os.access(kubectl, os.X_OK):
+    t = "zzselftest"
+    rd = os.path.join(REPO, ".tools/run", f"aws-{t}")
+    os.makedirs(rd, exist_ok=True)
+    try:
+        open(os.path.join(rd, "registry"), "w").write("111122223333.dkr.ecr.us-east-1.amazonaws.com\n")
+        r = subprocess.run(["bash", "-c", "source scripts/mm/lib.sh; render"], cwd=REPO, capture_output=True, text=True,
+                           env={**os.environ, "TRAINEE": t, "MM_TARGET": "eks"}, timeout=60)
+        y = r.stdout
+        imgs = [l.split("image:")[1].strip() for l in y.splitlines() if "image:" in l]
+        lab = [i for i in imgs if "tw-mile" in i]
+        check("eks overlay render: 3 lab images from the trainee's ECR, no placeholder, no t01 left",
+              r.returncode == 0 and len(lab) == 3 and all(i.startswith(f"111122223333.dkr.ecr.us-east-1.amazonaws.com/tw-mile-{t}-c12-")
+                                                          for i in lab) and "registry.invalid" not in y and "t01" not in y, y[-3000:] + r.stderr)
+        n_tpl = y.count("\n  template:\n")
+        check(f"eks overlay render: every pod template asks for arm64 ({y.count('kubernetes.io/arch: arm64')} of {n_tpl})",
+              n_tpl >= 5 and y.count("kubernetes.io/arch: arm64") == n_tpl, y[-2000:])
+        check("eks overlay render: Kafka claim on StorageClass mm-<trainee>-gp3, volume tags Owner/Purpose/tw-poc/Name",
+              f"storageClassName: mm-{t}-gp3" in y and f"tagSpecification_1: Owner={t}" in y
+              and f"tagSpecification_4: Name=tw-mile-{t}-c12-kafka" in y and "provisioner: ebs.csi.aws.com" in y
+              and "imagePullPolicy: Never" not in y, y[:1500])
+        os.remove(os.path.join(rd, "registry"))
+        r = subprocess.run(["bash", "-c", "source scripts/mm/lib.sh; render"], cwd=REPO, capture_output=True, text=True,
+                           env={**os.environ, "TRAINEE": t, "MM_TARGET": "eks"}, timeout=60)
+        check("eks overlay render without a registry file: refused", r.returncode != 0 and "no registry" in r.stdout + r.stderr,
+              r.stdout + r.stderr)
+    finally:
+        shutil.rmtree(rd, ignore_errors=True)
+else:
+    print("SKIP eks overlay render: .tools/bin/kubectl missing (scripts/mm/fetch-kubectl.sh); 4 checks not run")
 
 ops = sorted({" ".join(c.split()[:2]) for c in all_calls})
 writes = [o for o in ops if o != "--version" and not o.split()[-1].startswith(("describe-", "list-", "get-", "head-"))]

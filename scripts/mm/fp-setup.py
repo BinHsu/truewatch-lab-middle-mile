@@ -20,6 +20,21 @@ TRAINEE = os.environ.get("TRAINEE", "t01")
 NS, CTX = f"mm-{TRAINEE}", "colima-" + os.environ.get("MM_PROFILE", "mm-local")
 STATE = ROOT / ".tools" / "run" / TRAINEE
 KUBECTL = [str(ROOT / ".tools" / "bin" / "kubectl"), "--context", CTX, "-n", NS]
+if os.environ.get("MM_TARGET", "local") == "eks":  # week 3: the EKS cluster's kubeconfig from scripts/aws/eks-updown.sh
+    KUBECTL = [str(ROOT / ".tools" / "bin" / "kubectl"), "--kubeconfig",
+               str(ROOT / ".tools" / "run" / f"aws-{TRAINEE}" / "kubeconfig"), "-n", NS]
+
+# Chapter 13: the TrueWatch destination's URL and token may come from an env file outside this repository
+# (TW_ENV_FILE=<path>, holding DATAWAY_URL and the token under DATAWAY_TOKEN or the name in TW_TOKEN_VAR). The values
+# go only into the process environment that scripts/flowports-setup.py reads; they are never printed or written here.
+if os.environ.get("TW_ENV_FILE"):
+    _want = {"DATAWAY_URL": "DATAWAY_URL", os.environ.get("TW_TOKEN_VAR", "DATAWAY_TOKEN"): "DATAWAY_TOKEN"}
+    for _line in pathlib.Path(os.environ["TW_ENV_FILE"]).read_text().splitlines():
+        _k, _, _v = _line.partition("=")
+        if _k.strip() in _want and _v.strip():
+            os.environ[_want[_k.strip()]] = _v.strip().strip('"').strip("'")
+    if "--kafka-only" not in sys.argv and not (os.environ.get("DATAWAY_URL") and os.environ.get("DATAWAY_TOKEN")):
+        sys.exit("FAILED: TW_ENV_FILE has no DATAWAY_URL and token (names checked only; values are never printed)")
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import fpapi  # noqa: E402

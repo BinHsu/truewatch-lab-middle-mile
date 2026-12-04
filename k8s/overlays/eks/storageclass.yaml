@@ -1,0 +1,18 @@
+# Chapter 12: gp3 volumes from the EBS CSI driver (EKS add-on aws-ebs-csi-driver, created by
+# `CHAPTER=12 scripts/aws/eks-updown.sh up`). EKS has no default StorageClass that the week-2 Kafka claim could use.
+# The tags go onto every volume the driver creates, so scripts/aws/verify-empty.sh finds a volume left behind.
+# WaitForFirstConsumer: the volume is made in the zone of the node that runs Kafka.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: mm-t01-gp3                                  # mm-<trainee>-gp3 (cluster-scoped, so the name carries the trainee)
+provisioner: ebs.csi.aws.com
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete
+parameters:
+  type: gp3
+  encrypted: "true"
+  tagSpecification_1: "Owner=t01"                   # <trainee>
+  tagSpecification_2: "Purpose=truewatch-lab-middle-mile"
+  tagSpecification_3: "tw-poc=mile-week3"
+  tagSpecification_4: "Name=tw-mile-t01-c12-kafka"  # tw-mile-<trainee>-c12-kafka

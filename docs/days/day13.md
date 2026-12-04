@@ -1,6 +1,30 @@
 # Day 13: TrueWatch as the second destination
 
-Chapter 13 (week 3). Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 13 (week 3). Plan: [middle-mile-plan.md](../middle-mile-plan.md). Fill this page in at the end of the day.
+
+## Goal, steps and checks
+
+**Goal**: FlowPorts delivers every record to Kafka and to a TrueWatch workspace. You see the same records in both
+places and join them with DQL.
+
+**Steps** (on the Day 12 cluster):
+
+1. Have a workspace you may write test data to, and an env file outside this repository with `DATAWAY_URL` and the
+   workspace's DataWay token. The token goes under `DATAWAY_TOKEN`, or set `TW_TOKEN_VAR` to the name your file uses.
+   The value only reaches the FlowPorts admin API through the port-forward. It is never printed, and it is not kept
+   as a Kubernetes Secret.
+2. `TW_ENV_FILE=<path> scripts/aws/eks-stack.sh up --with-truewatch`. FlowPorts keeps its configuration in memory,
+   so this reconfigures it with both destinations.
+3. `scripts/aws/eks-stack.sh probe c2`, then follow `queries/README.md` with trace prefix `5eedc2` and build one
+   dashboard.
+
+**Checks**:
+
+- Kafka end offset = FlowPorts `sent` per destination = TrueWatch rows for the run (`queries/README.md` count queries).
+- The finding arrives as a security event whose `server_span_id` points at the span.
+- Teardown on Day 15. The workspace rows stay by design and are not part of verify-empty.
+
+**Not covered**: console rendering of route-B spans; workspace retention.
 
 ## What I learned today
 

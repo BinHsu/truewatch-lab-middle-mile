@@ -1,6 +1,35 @@
 # Day 15: Load, cost, latency; then leave nothing behind
 
-Chapter 15 (week 3). Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 15 (week 3). Plan: [middle-mile-plan.md](../middle-mile-plan.md). Fill this page in at the end of the day.
+
+## Goal, steps and checks
+
+**Goal**: run the load ramp on EKS with a cost line and a latency line per step, then delete everything and prove
+it gone.
+
+**Steps** (on the Day 12 cluster):
+
+1. `scripts/aws/eks-stack.sh ramp 10 100 1000`. First it prints the cluster's cost per hour from list prices
+   (`scripts/aws/cost.py`). Then each step prints:
+   - the week-2 reconciliation: sent = FlowPorts sent = Kafka records of the step;
+   - `LATENCY step ...`: p50, p95 and max of Kafka CreateTime minus the generator's `rt`;
+   - `COST step ...`: the seconds the step took, times that cost per hour.
+2. `CHAPTER=12 scripts/aws/eks-updown.sh down`. In order, it deletes:
+   - what lives inside the cluster: the namespace (so the CSI driver deletes the Kafka volume) and the StorageClass;
+   - the chapter-14 flow logs, log group and role;
+   - the node group and the cluster;
+   - any leftover tagged volume;
+   - the ECR repositories with their images;
+   - the launch template and the three roles.
+3. `scripts/aws/verify-empty.sh` -> `RESULT PASS`, one `PASS no <type>` line for each of the 20 resource types.
+
+**Checks**:
+
+- load-ramp: `PASS step ...` at every rate, plus one `LATENCY` and one `COST` line per step.
+- verify-empty `RESULT PASS`. The next morning, our read-only observation finds nothing tagged `Owner=<you>`.
+
+**Not covered**: billed cost by tag (it needs the cost-allocation tag, gap list row 9); data-out and CloudWatch Logs
+charges, which are usage-priced and not in the per-hour figure; multi-AZ Kafka.
 
 ## What I learned today
 

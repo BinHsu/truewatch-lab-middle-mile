@@ -1,0 +1,56 @@
+# Week 3 (chapters 12-15): the whole week-2 stack (same components as ../../chapters/ch10) on the EKS cluster of
+# `CHAPTER=12 scripts/aws/eks-updown.sh up`. What differs from ../local, and only this:
+#   - storage: Kafka's claim uses the StorageClass mm-<trainee>-gp3 (EBS CSI driver, tagged volumes), see storageclass.yaml
+#   - images: pulled from the trainee's own ECR repositories tw-mile-<trainee>-c12-<name> (pushed by
+#     scripts/aws/eks-stack.sh images), so imagePullPolicy IfNotPresent instead of Never. registry.invalid is a
+#     placeholder: scripts/aws/eks-stack.sh replaces it with <account>.dkr.ecr.<region>.amazonaws.com at apply time,
+#     so no account id is written into this repository.
+#   - node architecture: every pod asks for arm64 nodes (Graviton): the vendor binaries are pinned for arm64 only
+#     (docs/gap-list.md row 6).
+# Written for trainee t01; scripts/mm/lib.sh (MM_TARGET=eks) substitutes TRAINEE as for the week-2 overlays.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mm-t01                                   # mm-<trainee>
+labels:
+  - pairs:
+      Owner: t01                                    # <trainee>
+      Purpose: truewatch-lab-middle-mile
+    includeSelectors: false
+    includeTemplates: true
+resources:
+  - storageclass.yaml
+components:
+  - ../../components/namespace
+  - ../../components/kafka
+  - ../../components/flowports
+  - ../../components/datakit
+  - ../../components/app
+  - ../../components/netflowscout
+images:                                             # tw-mile-<trainee>-c12-<name> in the trainee's ECR
+  - {name: lab/flowports, newName: registry.invalid/tw-mile-t01-c12-flowports, newTag: "0.5.6"}
+  - {name: lab/nfs, newName: registry.invalid/tw-mile-t01-c12-nfs, newTag: 0.3.0-dev}
+  - {name: lab/app-java, newName: registry.invalid/tw-mile-t01-c12-app-java, newTag: local}
+patches:
+  - target: {kind: StatefulSet, name: kafka}
+    patch: |-
+      - op: add
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: mm-t01-gp3
+  - target: {kind: Deployment, name: flowports}
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: IfNotPresent
+  - target: {kind: Deployment, name: app}
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: IfNotPresent
+      - op: replace
+        path: /spec/template/spec/containers/1/imagePullPolicy
+        value: IfNotPresent
+  - target: {kind: (Deployment|StatefulSet|DaemonSet|Job)}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value: {kubernetes.io/arch: arm64}

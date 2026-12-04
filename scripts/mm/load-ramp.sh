@@ -38,7 +38,7 @@ ramp_cef() {  # chapters 7 and 10: CEF lines to the FlowPorts socket flow, many 
   printf '%-6s %8s %8s %10s %12s %13s  %s\n' step rate sent fp_sent kafka_step offset_delta verdict
   for i in "${!RATES[@]}"; do
     r=${RATES[$i]}; s="s$((i + 1))-$TAG"; run="ramp-$s"
-    e0=$(kafka_end); read -r f0 _ < <(python3 "$ROOT/scripts/mm/fp-sent.py")
+    e0=$(kafka_end); read -r f0 _ < <(python3 "$ROOT/scripts/mm/fp-sent.py"); t_step=$(date +%s)
     job_apply ramp.yaml "STEP=$s" "RATE=$r" "SECONDS=$SECS" "RUN=$run"
     k -n "$NS" wait --for=condition=complete "job/ramp-$s" --timeout=$((SECS + 120))s >/dev/null || { fail "step $s job failed"; continue; }
     sent=$(k -n "$NS" logs "job/ramp-$s" | sed -n 's/^SENT \([0-9]*\).*/\1/p')
@@ -54,6 +54,14 @@ ramp_cef() {  # chapters 7 and 10: CEF lines to the FlowPorts socket flow, many 
     if [ -n "$sent" ] && [ "$sent" = "$((f1 - f0))" ] && [ "$sent" = "$ks" ]; then v=PASS; pass "step $s: $sent = $((f1 - f0)) = $ks"
     else v=FAIL; fail "step $s: sent $sent, FlowPorts $((f1 - f0)), Kafka $ks"; fi
     printf '%-6s %8s %8s %10s %12s %13s  %s\n' "s$((i + 1))" "$r/s" "$sent" "$((f1 - f0))" "$ks" "$d" "$v"
+    if [ "${LATENCY:-}" = 1 ]; then  # week 3 (scripts/aws/eks-stack.sh ramp): latency and cost of the step
+      lat=$(k -n "$NS" exec kafka-0 -- /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic lab-events \
+            --partition 0 --offset "$e0" --max-messages "$d" --timeout-ms 20000 --formatter-property print.timestamp=true 2>/dev/null \
+            | python3 "$ROOT/scripts/mm/latency.py" "$run-") || fail "step $s: no latency ($lat)"
+      el=$(( $(date +%s) - t_step ))
+      echo "LATENCY step $s: $lat (generator rt -> Kafka CreateTime)"
+      echo "COST step $s: $el s x ${COST_PER_HOUR:-?} USD/h = $(python3 -c "import sys;print(f'{int(sys.argv[1])*float(sys.argv[2])/3600:.5f}')" "$el" "${COST_PER_HOUR:-0}") USD (list prices, not billing)"
+    fi
   done
   echo "offset_delta = all records the topic gained in the step (other flows included); kafka_step = records of this step's run"
 }

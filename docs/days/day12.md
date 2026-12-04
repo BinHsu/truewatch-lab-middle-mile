@@ -1,6 +1,39 @@
 # Day 12: The week-2 stack on EKS
 
-Chapter 12 (week 3). Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 12 (week 3). Plan: [middle-mile-plan.md](../middle-mile-plan.md). Fill this page in at the end of the day.
+
+## Goal, steps and checks
+
+**Goal**: the whole week-2 stack (Kafka, FlowPorts, DataKit as a DaemonSet, the app with Beacon, NetFlowScout) on an
+EKS cluster you build with the aws CLI, and the Day 9 three-way join repeated there.
+
+**Steps** (every command with `TRAINEE=<you> AWS_PROFILE=<profile> AWS_REGION=<region>`):
+
+1. `scripts/aws/check-credentials.sh`, then `scripts/aws/check-clean.sh` -> `RESULT PASS`.
+2. `CHAPTER=12 scripts/aws/eks-updown.sh up`: the chapter-11 pieces named `tw-mile-<you>-c12*`, but 2 x t4g.medium
+   nodes, plus an IAM role for the EBS CSI driver (EKS Pod Identity, no OIDC provider), the add-ons
+   `eks-pod-identity-agent` and `aws-ebs-csi-driver`, and four ECR repositories `tw-mile-<you>-c12-<image>`.
+   Keep this cluster until the end of Day 15.
+3. `scripts/aws/eks-stack.sh images`: builds the four lab images for arm64 on your laptop and pushes them to your ECR.
+   Nodes cannot pull images that exist only on a laptop.
+4. `scripts/aws/eks-stack.sh up`: applies `k8s/overlays/eks` and configures FlowPorts (Kafka destination only).
+5. `scripts/aws/eks-stack.sh probe c1`: the story probe and `join-kafka.py` on the Kafka copy.
+6. `MM_TARGET=eks CHAPTER=7 scripts/mm/load-ramp.sh 10 100`.
+
+What `k8s/overlays/eks` changes against `k8s/overlays/local`: Kafka's claim uses the StorageClass `mm-<you>-gp3`
+(EBS CSI driver; every volume tagged `Owner`, `Purpose`, `tw-poc` and `Name=tw-mile-<you>-c12-kafka`); images come
+from ECR with `imagePullPolicy: IfNotPresent`; every pod asks for an arm64 node.
+
+**Checks**:
+
+- probe: `PASS join 3/3: trace_id = IP + port on the wire, span found, device line found, per request`.
+- load-ramp: one `PASS step ...: <sent> = <FlowPorts sent> = <Kafka records>` line per rate, `RESULT PASS`.
+- Teardown happens on Day 15. If you stop here instead: `CHAPTER=12 scripts/aws/eks-updown.sh down`, then
+  `scripts/aws/verify-empty.sh` -> `RESULT PASS`. The usual leftover is the Kafka volume: `down` deletes the
+  namespace first, so the CSI driver can still delete the volume, and afterwards deletes any volume still tagged
+  with your name. verify-empty reports a missed one as `FAIL EBS volumes left: vol-...`.
+
+**Not covered**: amd64 nodes (gap list row 6), private clusters, a load balancer in front of the app.
 
 ## What I learned today
 

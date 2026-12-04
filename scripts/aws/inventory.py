@@ -128,6 +128,11 @@ EC2 = [
     ("launch templates", "describe-launch-templates", "--filters", "LaunchTemplates", "LaunchTemplateId",
      lambda i: None, [f"Name=launch-template-name,Values={P}*", f"Name=launch-template-name,Values=eksctl-{P}*"],
      lambda i: name_ours(i.get("LaunchTemplateName"))),
+    # chapter 14: a flow log delivering into our log group or with our role is ours even without tags. None = one
+    # unfiltered call (describe-flow-logs has no wildcard filter on the log group); only matching items are printed.
+    ("VPC flow logs", "describe-flow-logs", "--filter", "FlowLogs", "FlowLogId", lambda i: None, [None],
+     lambda i: name_ours(i.get("LogGroupName")) or name_ours((i.get("DeliverLogsPermissionArn") or "").rsplit("/", 1)[-1])
+     or name_ours((i.get("LogDestination") or "").split(":")[-1])),
 ]
 
 
@@ -142,7 +147,7 @@ def ec2_kind(spec):
     left, errors = [], []
     for f in SWEEPS + extra:
         try:
-            d = aws("ec2", op, opt, f)
+            d = aws("ec2", op, *([opt, f] if f else []))
         except AwsError as e:
             errors.append(str(e))
             continue
@@ -305,6 +310,28 @@ def s3(arns):
     return left, errors, lag
 
 
+def ecr(arns):
+    # chapter 12: the images pushed for the cluster. Repository names start with the prefix; the tag index adds any
+    # tagged repository with another name, confirmed by its own describe call.
+    left, errors, lag = [], [], []
+    try:
+        d = aws("ecr", "describe-repositories")
+        left += [r["repositoryName"] for r in d.get("repositories", []) if name_ours(r["repositoryName"])]
+    except AwsError as e:
+        errors.append(str(e))
+    for a in arns:
+        if ":ecr:" in a and ":repository/" in a:
+            n = a.split(":repository/")[1]
+            if n in left:
+                continue
+            try:
+                aws("ecr", "describe-repositories", "--repository-names", n)
+                left.append(n)
+            except AwsError as e:
+                (lag.append(f"ECR repository {n}") if not_found(e) else errors.append(str(e)))
+    return left, errors, lag
+
+
 def iam(op, key, namek):
     try:
         d = aws("iam", op, region=False)
@@ -343,6 +370,7 @@ def main():
         f_logs = pool.submit(log_groups, arns)
         f_cfn = pool.submit(stacks, arns)
         f_s3 = pool.submit(s3, arns)
+        f_ecr = pool.submit(ecr, arns)
         f_roles = pool.submit(iam, "list-roles", "Roles", "RoleName")
         f_prof = pool.submit(iam, "list-instance-profiles", "InstanceProfiles", "InstanceProfileName")
     eks_res, lag = f_eks.result()
@@ -351,7 +379,7 @@ def main():
     for kind, left, errors in ec2_res + [f_asg.result()]:
         report(kind, left, errors)
     for kind, fut in (("load balancers", f_lb), ("CloudWatch log groups", f_logs),
-                      ("CloudFormation stacks", f_cfn), ("S3 buckets", f_s3)):
+                      ("CloudFormation stacks", f_cfn), ("S3 buckets", f_s3), ("ECR repositories", f_ecr)):
         left, errors, l2 = fut.result()
         lag += l2
         report(kind, left, errors)
@@ -361,7 +389,7 @@ def main():
         print(f"FAIL tag index (resourcegroupstaggingapi get-resources Owner={T}): could not read ({tag_err})")
     else:
         print(f"PASS tag index read: {len(arns)} ARN(s) tagged Owner={T}, each checked by its own describe call above")
-    covered = (":eks:", ":logs:", ":cloudformation:", "arn:aws:s3:::", ":elasticloadbalancing:", ":ec2:", ":autoscaling:")
+    covered = (":eks:", ":logs:", ":cloudformation:", "arn:aws:s3:::", ":elasticloadbalancing:", ":ec2:", ":autoscaling:", ":ecr:")
     other = [a for a in arns if not any(c in a for c in covered)
              and not (":iam::" in a and name_ours(a.rsplit("/", 1)[-1]))]  # our-named IAM: the name checks above
     if other:  # a type this script has no describe call for: name it, cannot confirm it still exists

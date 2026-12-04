@@ -12,6 +12,18 @@ STATE="$ROOT/.tools/run/$TRAINEE"           # admin password, API key, source to
 export PATH="$ROOT/.tools/bin:$PATH"
 export DOCKER_HOST="unix://$HOME/.colima/$PROFILE/docker.sock"   # only this profile's daemon, never 'default'
 k() { kubectl --context "$CTX" "$@"; }
+# Week 3 (chapters 12-15): MM_TARGET=eks runs the same scripts against the EKS cluster tw-mile-<trainee>-c12 through
+# the kubeconfig that scripts/aws/eks-updown.sh wrote (.tools/run/aws-<trainee>/kubeconfig), with the overlay
+# k8s/overlays/eks and images from the trainee's ECR (registry written by scripts/aws/eks-stack.sh images).
+MM_TARGET="${MM_TARGET:-local}"
+case "$MM_TARGET" in local|eks) ;; *) echo "FAIL MM_TARGET must be local or eks, got '$MM_TARGET'"; exit 2 ;; esac
+if [ "$MM_TARGET" = eks ]; then
+  AWS_RUN="$ROOT/.tools/run/aws-$TRAINEE"
+  KCFG="$AWS_RUN/kubeconfig"
+  REGISTRY="$(cat "$AWS_RUN/registry" 2>/dev/null || true)"   # <account>.dkr.ecr.<region>.amazonaws.com, never committed
+  CTX="eks tw-mile-$TRAINEE-c12"
+  k() { kubectl --kubeconfig "$KCFG" "$@"; }
+fi
 FAILS=0
 pass() { echo "PASS $*"; }
 fail() { echo "FAIL $*"; FAILS=$((FAILS + 1)); }
@@ -41,6 +53,11 @@ inventory() {
 
 need_cluster() {
   command -v kubectl >/dev/null || { echo "FAIL kubectl not in .tools/bin: run scripts/mm/fetch-kubectl.sh"; exit 1; }
+  if [ "$MM_TARGET" = eks ]; then
+    [ -f "$KCFG" ] || { echo "FAIL no kubeconfig $KCFG: run CHAPTER=12 scripts/aws/eks-updown.sh up (or nodes)"; exit 1; }
+    k get --raw /readyz >/dev/null 2>&1 || { echo "FAIL cluster $CTX not reachable with $KCFG"; exit 1; }
+    return 0
+  fi
   k get --raw /readyz >/dev/null 2>&1 || { echo "FAIL cluster $CTX not reachable: run scripts/mm/cluster-up.sh"; exit 1; }
   docker info >/dev/null 2>&1 || { echo "FAIL docker daemon of profile $PROFILE not reachable at $DOCKER_HOST"; exit 1; }
 }
@@ -53,7 +70,8 @@ result() {
 FP_PORT="${FP_PORT:-18081}"
 pf_start() {
   mkdir -p "$STATE"; chmod 0700 "$STATE"
-  exec_pf() { exec kubectl --context "$CTX" -n "$NS" port-forward svc/flowports "$FP_PORT:8080"; }
+  if [ "$MM_TARGET" = eks ]; then exec_pf() { exec kubectl --kubeconfig "$KCFG" -n "$NS" port-forward svc/flowports "$FP_PORT:8080"; }
+  else exec_pf() { exec kubectl --context "$CTX" -n "$NS" port-forward svc/flowports "$FP_PORT:8080"; }; fi
   exec_pf >"$STATE/port-forward.log" 2>&1 &
   PF_PID=$!
   trap pf_stop EXIT
@@ -66,12 +84,20 @@ pf_stop() { [ -n "${PF_PID:-}" ] && kill "$PF_PID" 2>/dev/null; PF_PID=; }
 # render [dir]: an overlay (default the full-stack k8s/overlays/local, or k8s/chapters/chNN) with the trainee
 # substituted (the overlays are written for t01).
 render() {
+  if [ "$MM_TARGET" = eks ]; then
+    [ -n "$REGISTRY" ] || { echo "FAIL no registry in $AWS_RUN/registry: run scripts/aws/eks-stack.sh images" >&2; return 1; }
+    kubectl kustomize "${1:-$ROOT/k8s/overlays/eks}" | sed -e "s/mm-t01/mm-$TRAINEE/g" -e "s/Owner: t01\$/Owner: $TRAINEE/" \
+      -e "s/Owner=t01\$/Owner=$TRAINEE/" -e "s/tw-mile-t01-/tw-mile-$TRAINEE-/g" -e "s#registry\.invalid/#$REGISTRY/#g"
+    return
+  fi
   kubectl kustomize "${1:-$ROOT/k8s/overlays/local}" | sed -e "s/mm-t01/mm-$TRAINEE/g" -e "s/Owner: t01\$/Owner: $TRAINEE/"
 }
 # job: fill a template from k8s/jobs/ (key=value pairs replace @KEY@) and apply it
 job_apply() {
   local f=$1; shift; local s; s=$(sed "s/@TRAINEE@/$TRAINEE/g" "$ROOT/k8s/jobs/$f")
   local kv; for kv in "$@"; do s=$(printf '%s' "$s" | sed "s/@${kv%%=*}@/${kv#*=}/g"); done
+  # on EKS: probe image from ECR, arm64 node, and never on the app's node (chapter 14 sees the request on the wire)
+  [ "$MM_TARGET" = eks ] && s=$(printf '%s\n' "$s" | python3 -I "$ROOT/scripts/aws/eks-job.py" "$REGISTRY" "$TRAINEE")
   printf '%s\n' "$s" | k apply -f - >/dev/null
 }
 kafka_end() {  # end offset of lab-events (one partition)

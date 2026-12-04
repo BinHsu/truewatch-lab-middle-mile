@@ -11,7 +11,7 @@ the reader; `TRAINEE` is the name that scopes their objects.
 |---|---|---|---|
 | 1 | Docker Compose on the trainee's laptop | Day 1-5 | [truewatch-lab-first-mile v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0), with its own check scripts (`scripts/check/`) |
 | 2 | Local Kubernetes (colima with k3s, profile `mm-local`) | Day 6-10 | this repository, one overlay per chapter in `k8s/chapters/ch06`-`ch10` |
-| 3 | AWS: an EKS cluster the trainee builds, runs and deletes in their own AWS account | Day 11-15 | this repository, `k8s/overlays/eks` (planned, see [gap-list.md](gap-list.md)) |
+| 3 | AWS: an EKS cluster the trainee builds, runs and deletes in their own AWS account | Day 11-15 | this repository, `scripts/aws/` and `k8s/overlays/eks` (chapter 12 on) |
 
 One day = one version. If a cohort needs two days per step, pair the days (6+7, 8+9, 10 alone, and so on): each
 version's checks stand on their own, so a pairing changes the calendar, not the content.
@@ -229,7 +229,7 @@ Rules for every AWS day:
 - check-clean and verify-empty on AWS (`scripts/aws/`) look for the prefix and tags across: EKS clusters, node groups,
   Auto Scaling groups, EC2 instances, EBS volumes, ENIs, NAT gateways, Elastic IPs, VPCs, internet gateways, security groups, launch
   templates, load balancers, CloudWatch log groups, CloudFormation stacks, S3 buckets, IAM roles and instance
-  profiles. Resources the tools create without our tags (EKS control-plane ENIs, CNI ENIs, CSI volumes, Kubernetes
+  profiles, and from chapter 12 on ECR repositories and VPC flow logs (20 types). Resources the tools create without our tags (EKS control-plane ENIs, CNI ENIs, CSI volumes, Kubernetes
   load balancers) are found by the cluster name in their tags or description. `python3 scripts/aws/test/selftest.py`
   proves offline that each type FAILs on a leftover and PASSes on an account holding only other people's resources.
 - Our observation uses only read/list calls filtered by that prefix and those tags.
@@ -252,7 +252,10 @@ Rules for every AWS day:
 ### Day 12: The week-2 stack on EKS
 
 - **Goal**: apply `k8s/overlays/eks` (EBS storage class, node architecture) and repeat the Day 9 story.
-- **Trainee steps**: check-clean; create cluster; apply overlay; probe Job; join; teardown; verify-empty.
+- **Trainee steps**: check-clean; `CHAPTER=12 scripts/aws/eks-updown.sh up` (2 x t4g.medium, EBS CSI add-on with its
+  IAM role through EKS Pod Identity, four ECR repositories); `scripts/aws/eks-stack.sh images` (arm64 images to ECR);
+  `scripts/aws/eks-stack.sh up`; `scripts/aws/eks-stack.sh probe c1`; the cluster stays for days 13-15. Day page has
+  the details.
 - **Checks**: probe joins `3/3` by `trace_id` in Kafka; load-ramp sent = Kafka offset at 10 and 100 events/s;
   verify-empty PASS (the EBS volume of the Kafka PVC is the usual leftover).
 - **Not covered**: amd64 nodes unless the gap-list item is done (the binaries are pinned for arm64; Graviton nodes
@@ -263,7 +266,8 @@ Rules for every AWS day:
 
 - **Goal**: turn on the TrueWatch destination (a workspace the trainee may write test data to) and see the same
   records there, joined with DQL.
-- **Trainee steps**: add the destination in FlowPorts setup; probe; follow `queries/README.md`; build one dashboard.
+- **Trainee steps**: `TW_ENV_FILE=<path> scripts/aws/eks-stack.sh up --with-truewatch` (URL and token from an env
+  file outside the repository); probe; follow `queries/README.md`; build one dashboard.
 - **Checks**: Kafka end offset = FlowPorts `sent` per destination = TrueWatch rows for the run; findings arrive as
   security events whose `server_span_id` points at the span; teardown + verify-empty PASS (AWS side; the workspace
   rows stay by design).
@@ -274,8 +278,10 @@ Rules for every AWS day:
 
 - **Goal**: replace or complement the fictional CEF device with what AWS itself records: ALB access logs, VPC flow
   logs, or WAF logs.
-- **Trainee steps**: enable one source on the trainee's own resources only; route it to FlowPorts; join one probe
-  request to its ALB/VPC/WAF record by IP + time.
+- **Trainee steps**: enable one source on the trainee's own resources only; join one probe request to its record.
+  Built: VPC flow logs on the trainee's node interfaces (`scripts/aws/c14-flowlogs.sh up`, `join <m>`): the probe
+  runs on the other node, so the request crosses two interfaces and the flow record's source IP + port equals the
+  client IP + port NetFlowScout saw. ALB and WAF need a load balancer in front of the vulnerable app and are not built.
 - **Checks**: check-clean; load-ramp: requests sent = ALB log entries for the run (allow the delivery delay AWS
   documents); verify-empty also covers the log bucket and log groups.
 - **Not covered**: account-wide or organisation-wide log collection.
@@ -284,8 +290,9 @@ Rules for every AWS day:
 ### Day 15: Load, cost, latency; then leave nothing behind
 
 - **Goal**: load-ramp on EKS with cost and latency per step, then teardown and verify-empty observed by us.
-- **Trainee steps**: load-ramp 10 -> 100 -> 1000 events/s, recording per step: sent, Kafka offset, end-to-end
-  latency (probe send time to Kafka timestamp), node hours; teardown; verify-empty; write the day page.
+- **Trainee steps**: `scripts/aws/eks-stack.sh ramp 10 100 1000` (per step: sent, FlowPorts sent, Kafka records,
+  a `LATENCY` line = Kafka CreateTime minus the generator's `rt`, a `COST` line = step seconds x list-price cost per
+  hour from `scripts/aws/cost.py`); `CHAPTER=12 scripts/aws/eks-updown.sh down`; verify-empty; write the day page.
 - **Checks**: load-ramp per step `sent = Kafka offset` plus a cost and latency line; verify-empty `RESULT PASS`;
   our read-only observation the next morning finds nothing tagged `Owner=<you>`.
 - **Not covered**: billed cost by tag (needs the cost-allocation tag); multi-AZ Kafka.

@@ -1,6 +1,33 @@
 # Day 14: AWS-native perimeter sources (optional)
 
-Chapter 14 (week 3). Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 14 (week 3). Plan: [middle-mile-plan.md](../middle-mile-plan.md). Fill this page in at the end of the day.
+
+## Goal, steps and checks
+
+**Goal**: put an AWS-native record of the perimeter next to the fictional CEF device: VPC flow logs on your own
+nodes' network interfaces. Then find one probe request in them by client IP + port.
+
+**Steps** (on the Day 12 cluster; optional):
+
+1. `scripts/aws/c14-flowlogs.sh up`. This creates the log group `tw-mile-<you>-c14-flowlogs` (kept 1 day), the IAM
+   role `tw-mile-<you>-c14-flowlogs-role` (it may write only to that log group), and one flow log per network
+   interface of your nodes. Run it again if pods were added since: the VPC CNI attaches more interfaces as they are
+   needed.
+2. `scripts/aws/c14-flowlogs.sh join c3`. It runs the probe, then reads the flow logs for up to 12 minutes, because
+   AWS delivers flow logs on a best-effort basis, usually within minutes.
+
+Why the request appears at all: the probe Job runs on the node that does not run the app, so each request leaves one
+node's interface and enters the other's. Nothing is opened to the internet. Flow logs are set on interfaces, never
+on a subnet or the VPC, because the default VPC is shared with other people's resources.
+
+**Checks**:
+
+- `3/3 probe requests found in the VPC flow logs` (flow record `srcaddr` + `srcport` = the client IP + port that
+  NetFlowScout saw), then `RESULT PASS flowlog join c3`.
+- verify-empty also covers flow logs (by tag, by our log group, by our role), the log group and the role.
+
+**Not covered**: ALB access logs and WAF logs (both need a load balancer in front of a deliberately vulnerable
+app); routing the flow records into FlowPorts (the join runs on the laptop); account-wide collection.
 
 ## What I learned today
 
