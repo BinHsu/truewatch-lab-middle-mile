@@ -12,6 +12,7 @@ the reader; `TRAINEE` is the name that scopes their objects.
 | 1 | Docker Compose on the trainee's laptop | Day 1-5 | [truewatch-lab-first-mile v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0), with its own check scripts (`scripts/check/`) |
 | 2 | Local Kubernetes (colima with k3s, profile `mm-local`) | Day 6-10 | this repository, one overlay per chapter in `k8s/chapters/ch06`-`ch10` |
 | 3 | AWS: an EKS cluster the trainee builds, runs and deletes in their own AWS account | Day 11-15 | this repository, `scripts/aws/` and `k8s/overlays/eks` (chapter 12 on) |
+| 4 | AWS again, the same material with the AWS layer as Terraform | Day 16-20 | this repository, `terraform/ch16`-`ch19`, `scripts/tf/tf.sh` (planned; built offline) |
 
 One day = one version. If a cohort needs two days per step, pair the days (6+7, 8+9, 10 alone, and so on): each
 version's checks stand on their own, so a pairing changes the calendar, not the content.
@@ -225,7 +226,7 @@ Rules for every AWS day:
   admin through EKS access entries (`bootstrapClusterCreatorAdminPermissions=true`, authentication mode `API`); the
   `aws-auth` ConfigMap is not used.
 - Week 4 (planned, owner 2026-12-04): the same week-3 material rebuilt with Terraform (the AWS layer as code, teardown =
-  `terraform destroy`), after trainees have built each piece by hand with the aws CLI in week 3.
+  `terraform destroy`), after trainees have built each piece by hand with the aws CLI in week 3. Design below.
 - check-clean and verify-empty on AWS (`scripts/aws/`) look for the prefix and tags across: EKS clusters, node groups,
   Auto Scaling groups, EC2 instances, EBS volumes, ENIs, NAT gateways, Elastic IPs, VPCs, internet gateways, security groups, launch
   templates, load balancers, CloudWatch log groups, CloudFormation stacks, S3 buckets, IAM roles and instance
@@ -297,6 +298,86 @@ Rules for every AWS day:
   our read-only observation the next morning finds nothing tagged `Owner=<you>`.
 - **Not covered**: billed cost by tag (needs the cost-allocation tag); multi-AZ Kafka.
 - Day page: [day15.md](days/day15.md)
+
+---
+
+## Week 4: the same AWS material as Terraform (design, built offline 2026-12-04)
+
+**Week 3 taught each AWS piece by hand; week 4 writes the same pieces as code, reads the plan before anything
+changes, and tears down with `terraform destroy`.** The rules of week 3 stay: own account, same region, smallest node
+group, nothing left overnight, our observation read-only. Changes:
+
+- Names `tw-mile-<trainee>-c16` (empty cluster) and `tw-mile-<trainee>-c17` (kept for chapters 17-20), `-c19-` for
+  the flow-log pieces; tags `Owner`, `Purpose=truewatch-lab-middle-mile`, `tw-poc=mile-week4`, set by the provider's
+  `default_tags` and, where `default_tags` cannot reach (what EKS launches from the launch template), explicitly.
+- Code: one small course module `terraform/modules/eks-lab` (written here, plain `aws` provider resources, no
+  public-registry modules) and one root per chapter, `terraform/ch16`, `ch17`, `ch18` (TrueWatch provider), `ch19`.
+  Chapter 20 has no root: it destroys 19, 18 and 17. Terraform `~> 1.15`; providers pinned exactly
+  (`hashicorp/aws 6.75.0`, `TrueWatchTech/truewatch 0.1.1`) with each root's committed `.terraform.lock.hcl`, read-only
+  at init.
+- State: local only, `.tools/run/tf-<trainee>/c<NN>.tfstate` (git-ignored); no remote backend, no locking (one person,
+  one laptop). `allowed_account_ids` refuses any account but `EXPECT_ACCOUNT` when that is set.
+- `scripts/tf/tf.sh` adds what Terraform does not know: the kubeconfig after apply; before `destroy 17`, the
+  in-cluster teardown (so the CSI driver deletes the Kafka volume) and a refusal while 19 or 18 still hold resources;
+  after it, a sweep of available volumes tagged with the trainee's name and `tw-poc=mile-week4`.
+- Inside the cluster nothing changes: the week-3 scripts with `EKS_CH=17` (cluster name, ECR repository names, volume
+  tag). No Kubernetes or Helm Terraform provider.
+- check-clean and verify-empty are the week-3 scripts, unchanged (`TW_POC=mile-week4`): an empty Terraform state does
+  not prove an empty account, because EKS creates security groups, ENIs, Auto Scaling groups and instance profiles
+  outside the state.
+- Offline proof: `python3 scripts/tf/test/selftest.py` (fmt, validate, `terraform test` with mocked providers per
+  chapter, tag and prefix checks with mutations that must fail, verify-empty on planted week-4 leftovers, the
+  destroy order, then the week-3 self-test).
+
+### Day 16: An empty EKS cluster as code, up and down
+
+- **Goal**: the Day 11 cluster from `terraform/ch16`; read the plan; destroy; verify-empty.
+- **Trainee steps**: check-credentials; check-clean; `scripts/tf/tf.sh init 16`, `plan 16`, `apply 16` (kubeconfig,
+  `kubectl get nodes`), `destroy 16`; verify-empty.
+- **Checks**: check-clean `RESULT PASS`; plan lists 9 resources; load-ramp not applicable (apply and destroy time);
+  `state c16 is empty` and verify-empty `RESULT PASS`.
+- **Not covered**: remote state and locking; public-registry modules.
+- Day page: [day16.md](days/day16.md)
+
+### Day 17: The week-2 stack on a cluster made by Terraform
+
+- **Goal**: the Day 12 cluster from `terraform/ch17` (2 x t4g.medium, EBS CSI through Pod Identity, four ECR
+  repositories) and the unchanged in-cluster stack with `EKS_CH=17`.
+- **Trainee steps**: `scripts/tf/tf.sh init 17`, `plan 17`, `apply 17`; `EKS_CH=17 scripts/aws/eks-stack.sh images`,
+  `up`, `probe c1`; `MM_TARGET=eks EKS_CH=17 CHAPTER=7 scripts/mm/load-ramp.sh 10 100`.
+- **Checks**: probe `3/3`; load-ramp sent = Kafka offset per rate; if stopping: `destroy 17` then verify-empty PASS.
+- **Not covered**: Kubernetes/Helm Terraform providers; amd64 nodes.
+- Day page: [day17.md](days/day17.md)
+
+### Day 18: TrueWatch as the second destination, and a monitor as code
+
+- **Goal**: the Day 13 destination on the chapter-17 cluster, plus one TrueWatch monitor in `terraform/ch18` that
+  fires on a Beacon finding.
+- **Trainee steps**: `EKS_CH=17 scripts/aws/eks-stack.sh up --with-truewatch`; probe; `TW_TF_ENV_FILE=<file>
+  scripts/tf/tf.sh init 18`, `plan 18`, `apply 18`; probe again and find the monitor event; `destroy 18` by Day 20.
+- **Checks**: Kafka = FlowPorts `sent` = TrueWatch rows; the monitor exists after apply and is gone after destroy.
+- **Not covered**: alert policy and email; a generated metric as code (no provider resource); data retention.
+- Day page: [day18.md](days/day18.md)
+
+### Day 19: Flow logs as code (optional)
+
+- **Goal**: the Day 14 flow logs from `terraform/ch19`, on the chapter-17 node interfaces only.
+- **Trainee steps**: `scripts/tf/tf.sh init 19`, `plan 19`, `apply 19`; `scripts/tf/tf.sh join c4`; `plan 19` again
+  after the pods start (new interfaces show as additions).
+- **Checks**: `RESULT PASS flowlog join c4`; second plan unchanged or only `aws_flow_log` additions; `destroy 19`.
+- **Not covered**: subnet- or VPC-wide flow logs; ALB and WAF logs.
+- Day page: [day19.md](days/day19.md)
+
+### Day 20: Load, cost, drift; then terraform destroy and leave nothing behind
+
+- **Goal**: the Day 15 ramp on the Terraform cluster; one drift exercise; destroy in order; verify-empty.
+- **Trainee steps**: `EKS_CH=17 scripts/aws/eks-stack.sh ramp 10 100 1000`; change the retention of the trainee's
+  own `tw-mile-<trainee>-c19-flowlogs` in the console, `plan 19` (exit 2, `3 -> 1`), `apply 19`, `plan 19` (exit 0);
+  `destroy 19`, `destroy 18`, `destroy 17`; verify-empty.
+- **Checks**: load-ramp with `LATENCY` and `COST` per step; drift exit codes 2 then 0; every state empty; verify-empty
+  `RESULT PASS`; nothing tagged `Owner=<trainee>` the next morning.
+- **Not covered**: billed cost by tag; drift outside the state; `terraform import`.
+- Day page: [day20.md](days/day20.md)
 
 ---
 

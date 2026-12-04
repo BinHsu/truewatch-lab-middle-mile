@@ -10,3 +10,9 @@ out/
 __pycache__/
 # local pinned tools and k8s run state (scripts/mm/fetch-kubectl.sh, scripts/mm/up.sh)
 .tools/
+# Terraform (week 4): state lives in .tools/run/tf-<trainee>/ and providers in .tools/; never commit these anywhere
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+crash.log

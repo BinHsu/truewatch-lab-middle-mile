@@ -52,10 +52,17 @@ line `RESULT PASS <check>` or `RESULT FAIL <check> (<n> failing checks)`: **chec
 | 13 | AWS | TrueWatch as the second destination | `scripts/aws/eks-stack.sh up --with-truewatch` | [day13](docs/days/day13.md) |
 | 14 | AWS | AWS-native perimeter sources (optional) | `scripts/aws/c14-flowlogs.sh` | [day14](docs/days/day14.md) |
 | 15 | AWS | Load, cost, latency; then leave nothing behind | `scripts/aws/eks-stack.sh ramp`, then `CHAPTER=12 scripts/aws/eks-updown.sh down` | [day15](docs/days/day15.md) |
+| 16 | AWS, Terraform | An empty EKS cluster as code, up and down | planned (week 4): `scripts/tf/tf.sh apply 16`, `terraform/ch16` | [day16](docs/days/day16.md) |
+| 17 | AWS, Terraform | The week-2 stack on a cluster made by Terraform | planned: `terraform/ch17`, then `EKS_CH=17 scripts/aws/eks-stack.sh` | [day17](docs/days/day17.md) |
+| 18 | AWS, Terraform | TrueWatch as the second destination, and a monitor as code | planned: `terraform/ch18` (TrueWatch provider) | [day18](docs/days/day18.md) |
+| 19 | AWS, Terraform | Flow logs as code (optional) | planned: `terraform/ch19` | [day19](docs/days/day19.md) |
+| 20 | AWS, Terraform | Load, cost, drift; then terraform destroy and leave nothing behind | planned: `scripts/tf/tf.sh destroy 19/18/17`, then `verify-empty.sh` | [day20](docs/days/day20.md) |
 
 Chapters 1-5 live in the first-mile lab, which has its own copies of the checks (`scripts/check/` in
 [v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0)); its course table links back here. The full plan, with goals, expected output and what each chapter
-does not cover: [docs/middle-mile-plan.md](docs/middle-mile-plan.md).
+does not cover: [docs/middle-mile-plan.md](docs/middle-mile-plan.md). Chapters 16-20 (week 4) repeat chapters
+11-15 with the AWS layer written as Terraform, after you have built each piece by hand with the aws CLI; they are built
+and tested offline (`python3 scripts/tf/test/selftest.py`), not yet run against AWS.
 
 **What you need for chapters 6-10**: the machine, Docker and tools in [What you need](#what-you-need) below, plus
 [colima](https://github.com/abiosoft/colima) able to run a k3s profile (4 CPU, 8 GiB, 40 GiB disk). kubectl comes

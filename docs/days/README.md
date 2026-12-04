@@ -20,3 +20,8 @@ Blank form: [TEMPLATE.md](TEMPLATE.md). Plan: [../middle-mile-plan.md](../middle
 | [Day 13](day13.md) | Week 3 | TrueWatch as the second destination |
 | [Day 14](day14.md) | Week 3 | AWS-native perimeter sources (optional) |
 | [Day 15](day15.md) | Week 3 | Load, cost, latency; then leave nothing behind |
+| [Day 16](day16.md) | Week 4 | An empty EKS cluster as code, up and down |
+| [Day 17](day17.md) | Week 4 | The week-2 stack on a cluster made by Terraform |
+| [Day 18](day18.md) | Week 4 | TrueWatch as the second destination, and a monitor as code |
+| [Day 19](day19.md) | Week 4 | Flow logs as code (optional) |
+| [Day 20](day20.md) | Week 4 | Load, cost, drift; then terraform destroy and leave nothing behind |

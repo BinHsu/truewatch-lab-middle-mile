@@ -16,7 +16,7 @@ set -uo pipefail
 export MM_TARGET=eks
 source "$(dirname "$0")/../mm/lib.sh"
 AWS_REGION="${AWS_REGION:-us-east-1}"; export AWS_PAGER=""
-CLUSTER="tw-mile-$TRAINEE-c12"
+CLUSTER="tw-mile-$TRAINEE-c$EKS_CH"   # EKS_CH from scripts/mm/lib.sh: 12 (week 3) or 17 (week 4)
 mkdir -p "$AWS_RUN"; chmod 0700 "$AWS_RUN"
 
 images() {

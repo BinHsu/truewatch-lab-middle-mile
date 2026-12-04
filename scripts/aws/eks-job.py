@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Turn a week-2 Job from k8s/jobs/ (already filled in by scripts/mm/lib.sh job_apply) into its EKS form.
 
-    ... | python3 -I scripts/aws/eks-job.py <registry> <trainee>      (stdin -> stdout, used when MM_TARGET=eks)
+    ... | python3 -I scripts/aws/eks-job.py <registry> <trainee> [<chapter>]   (stdin -> stdout, used when MM_TARGET=eks;
+    chapter 12 = week 3, the default; 17 = week 4, the Terraform-built cluster)
 
 Three changes, and only these: the probe image mm-<trainee>-probe:local becomes
 <registry>/tw-mile-<trainee>-c12-probe:local with imagePullPolicy IfNotPresent (nodes cannot see a laptop's images);
@@ -13,15 +14,17 @@ lines (a template changed: fix this script rather than apply a half-converted Jo
 import re
 import sys
 
-if len(sys.argv) != 3 or not sys.argv[1] or not re.fullmatch(r"[a-z0-9]+", sys.argv[2]):
-    sys.exit("usage: eks-job.py <registry> <trainee>   (registry missing: run scripts/aws/eks-stack.sh images)")
+if len(sys.argv) not in (3, 4) or not sys.argv[1] or not re.fullmatch(r"[a-z0-9]+", sys.argv[2]) \
+        or sys.argv[3:] not in ([], ["12"], ["17"]):
+    sys.exit("usage: eks-job.py <registry> <trainee> [12|17]   (registry missing: run scripts/aws/eks-stack.sh images)")
 reg, t = sys.argv[1], sys.argv[2]
+ch = sys.argv[3] if len(sys.argv) == 4 else "12"
 src = sys.stdin.read()
 out, n_img, n_pull, n_rp = [], 0, 0, 0
 for line in src.splitlines():
     m = re.match(r"^(\s*)image: mm-" + t + r"-probe:local\s*$", line)
     if m:
-        out.append(f"{m[1]}image: {reg}/tw-mile-{t}-c12-probe:local")
+        out.append(f"{m[1]}image: {reg}/tw-mile-{t}-c{ch}-probe:local")
         n_img += 1
         continue
     if re.match(r"^\s*imagePullPolicy: Never\s*$", line):

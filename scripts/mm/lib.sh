@@ -21,7 +21,12 @@ if [ "$MM_TARGET" = eks ]; then
   AWS_RUN="$ROOT/.tools/run/aws-$TRAINEE"
   KCFG="$AWS_RUN/kubeconfig"
   REGISTRY="$(cat "$AWS_RUN/registry" 2>/dev/null || true)"   # <account>.dkr.ecr.<region>.amazonaws.com, never committed
-  CTX="eks tw-mile-$TRAINEE-c12"
+  # week 4 (scripts/tf/tf.sh): EKS_CH=17 targets the Terraform-built cluster tw-mile-<trainee>-c17, its ECR
+  # repositories and the tw-poc=mile-week4 tag; unset = week 3 (c12, mile-week3), unchanged
+  EKS_CH="${EKS_CH:-12}"
+  case "$EKS_CH" in 12) EKS_TW_POC=mile-week3 ;; 17) EKS_TW_POC=mile-week4 ;;
+    *) echo "FAIL EKS_CH must be 12 (week 3) or 17 (week 4), got '$EKS_CH'"; exit 2 ;; esac
+  CTX="eks tw-mile-$TRAINEE-c$EKS_CH"
   k() { kubectl --kubeconfig "$KCFG" "$@"; }
 fi
 FAILS=0
@@ -87,7 +92,8 @@ render() {
   if [ "$MM_TARGET" = eks ]; then
     [ -n "$REGISTRY" ] || { echo "FAIL no registry in $AWS_RUN/registry: run scripts/aws/eks-stack.sh images" >&2; return 1; }
     kubectl kustomize "${1:-$ROOT/k8s/overlays/eks}" | sed -e "s/mm-t01/mm-$TRAINEE/g" -e "s/Owner: t01\$/Owner: $TRAINEE/" \
-      -e "s/Owner=t01\$/Owner=$TRAINEE/" -e "s/tw-mile-t01-/tw-mile-$TRAINEE-/g" -e "s#registry\.invalid/#$REGISTRY/#g"
+      -e "s/Owner=t01\$/Owner=$TRAINEE/" -e "s/tw-mile-t01-c12-/tw-mile-t01-c$EKS_CH-/g" -e "s/tw-poc=mile-week3\$/tw-poc=$EKS_TW_POC/" \
+      -e "s/tw-mile-t01-/tw-mile-$TRAINEE-/g" -e "s#registry\.invalid/#$REGISTRY/#g"
     return
   fi
   kubectl kustomize "${1:-$ROOT/k8s/overlays/local}" | sed -e "s/mm-t01/mm-$TRAINEE/g" -e "s/Owner: t01\$/Owner: $TRAINEE/"
@@ -97,7 +103,7 @@ job_apply() {
   local f=$1; shift; local s; s=$(sed "s/@TRAINEE@/$TRAINEE/g" "$ROOT/k8s/jobs/$f")
   local kv; for kv in "$@"; do s=$(printf '%s' "$s" | sed "s/@${kv%%=*}@/${kv#*=}/g"); done
   # on EKS: probe image from ECR, arm64 node, and never on the app's node (chapter 14 sees the request on the wire)
-  [ "$MM_TARGET" = eks ] && s=$(printf '%s\n' "$s" | python3 -I "$ROOT/scripts/aws/eks-job.py" "$REGISTRY" "$TRAINEE")
+  [ "$MM_TARGET" = eks ] && s=$(printf '%s\n' "$s" | python3 -I "$ROOT/scripts/aws/eks-job.py" "$REGISTRY" "$TRAINEE" "$EKS_CH")
   # A Job's pod template cannot change and a finished Job is not re-run by apply: a second probe with the same marker
   # silently reused the first run's Job and logs (real run 2026-12-04, probe c2 at 19:39 read the 19:12 output).
   printf '%s\n' "$s" | k delete -f - --ignore-not-found --wait=true >/dev/null 2>&1
