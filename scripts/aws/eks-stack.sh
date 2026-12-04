@@ -49,7 +49,17 @@ images() {
       && docker --config "$dcfg" push -q "$ref" >/dev/null && docker image rm "$ref" >/dev/null && pass "image $CLUSTER-$1:$2 pushed" \
       || fail "image $CLUSTER-$1:$2 not pushed"
   }
-  push flowports 0.5.6     "$ROOT/k8s/images/flowports/Dockerfile" "$ROOT/vendor/flowports"
+  # FlowPorts runs on a bare ubuntu image with no CA store. compose mounts certs/ca-bundle.pem and sets SSL_CERT_FILE;
+  # the cluster has no such mount, so the bundle is baked into the ECR image instead (real run 2026-12-04: every
+  # batch to the TrueWatch destination failed with code tls_error "Destination TLS handshake or certificate
+  # validation failed"). The bundle is public CA certificates only: certs/ca-bundle.pem if present, else the laptop's.
+  local ca; for ca in "$ROOT/certs/ca-bundle.pem" /etc/ssl/cert.pem /etc/ssl/certs/ca-certificates.crt; do [ -s "$ca" ] && break; done
+  [ -s "$ca" ] || { echo "FAIL no CA bundle for the FlowPorts image: see certs/README.md"; exit 1; }
+  cp -R "$ROOT/vendor/flowports" "$B/fp"; cp "$ca" "$B/fp/ca-bundle.pem"
+  { cat "$ROOT/k8s/images/flowports/Dockerfile"
+    echo 'COPY ca-bundle.pem /etc/ssl/certs/ca-certificates.crt'
+    echo 'ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt'; } > "$B/fp.Dockerfile"
+  push flowports 0.5.6     "$B/fp.Dockerfile"                      "$B/fp"
   push nfs       0.3.0-dev "$ROOT/k8s/images/nfs/Dockerfile"       "$B/nfs"
   push probe     local     "$ROOT/k8s/images/probe/Dockerfile"     "$B/probe"
   push app-java  local     "$ROOT/app/java/Dockerfile"             "$ROOT/app/java"
@@ -62,6 +72,15 @@ up() {
   REGISTRY="$(cat "$AWS_RUN/registry" 2>/dev/null || true)"
   local y; y=$(render) || { echo "FAIL render k8s/overlays/eks"; exit 1; }
   grep -q 'registry\.invalid' <<<"$y" && { echo "FAIL registry placeholder left in the rendered overlay"; exit 1; }
+  # Pin each ECR image to the digest that is in ECR now. The tags are reused (0.5.6, local) and the pods pull with
+  # IfNotPresent, so after a re-push a node would keep running the image it cached first (real run 2026-12-04).
+  local ref repo tag dg
+  for ref in $(grep -oE "$REGISTRY/$CLUSTER-[a-z-]+:[A-Za-z0-9._-]+" <<<"$y" | sort -u); do
+    repo=${ref#"$REGISTRY/"}; tag=${repo##*:}; repo=${repo%:*}
+    dg=$(aws --region "$AWS_REGION" ecr describe-images --repository-name "$repo" --image-ids imageTag="$tag" \
+           --output text --query 'imageDetails[0].imageDigest') || { echo "FAIL image $repo:$tag not in ECR: run images"; exit 1; }
+    y=$(sed "s|$ref\$|$ref@$dg|" <<<"$y")
+  done
   printf '%s\n' "$y" | k apply -f - >/dev/null && pass "applied k8s/overlays/eks as $NS" || { fail "apply"; result "up"; }
   k -n "$NS" rollout status statefulset/kafka --timeout=600s >/dev/null && pass "kafka ready (gp3 volume bound)" || fail "kafka not ready"
   k -n "$NS" wait --for=condition=complete job/kafka-init --timeout=300s >/dev/null && pass "topic lab-events created" || fail "topic job"
