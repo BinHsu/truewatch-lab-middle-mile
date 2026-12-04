@@ -26,6 +26,21 @@ places and join them with DQL.
 
 **Not covered**: console rendering of route-B spans; workspace retention.
 
+## Real run (2026-12-04, us-east-1)
+
+- The first `up --with-truewatch` on the chapter-12 FlowPorts failed with `flow lab-cef is not running ...
+  partial_failure`. FlowPorts 0.5.6 does not install an update of a running socket flow. `up` now restarts FlowPorts
+  empty when it was configured before, then restarts DataKit and the app so they read the new source tokens.
+- The next run delivered nothing to TrueWatch. FlowPorts' delivery view showed `code: tls_error` for every batch,
+  because the bare FlowPorts image has no CA store. `images` now copies a public CA bundle into the image.
+- After both fixes, probe with a fresh marker: `PASS join 3/3`. FlowPorts `sent`, Kafka vs TrueWatch: lab-cef 3 = 3,
+  lab-nfs 6 = 6, lab-dk 17 = 17. The workspace count queries for the last 30 minutes returned `L::` lab-cef 3,
+  lab-nfs 6, lab-dk 4, `T::` lab-dk 6, `E::` lab-dk 2, `CO::` lab-dk 1 object. So lab-cef and lab-nfs match exactly.
+  For lab-dk, L + T + E = 12 rows plus 1 object, out of 17 records sent; per `queries/README.md`, `CO::` keeps one
+  row per object, which is the expected reason for the difference. It was not reconciled record by record.
+- Rerunning a probe with a marker you already used reused the finished Job and passed on the old output. That is
+  fixed now (the Job is deleted before it is applied).
+
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.

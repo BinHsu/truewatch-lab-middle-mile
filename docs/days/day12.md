@@ -35,6 +35,22 @@ from ECR with `imagePullPolicy: IfNotPresent`; every pod asks for an arm64 node.
 
 **Not covered**: amd64 nodes (gap list row 6), private clusters, a load balancer in front of the app.
 
+## Real run (2026-12-04, us-east-1)
+
+What the reference run printed, so you can compare yours:
+
+- `CHAPTER=12 eks-updown.sh up`: 734 s in all (cluster ACTIVE after 528 s, node group after 657 s, both add-ons
+  ACTIVE after 729 s). The add-ons `eks-pod-identity-agent` and `aws-ebs-csi-driver` were offered for EKS 1.35.
+  Two nodes `Ready`, `v1.35.9-eks-9adbfea`, `aarch64`.
+- `eks-stack.sh images`: 82 s, `RESULT PASS images pushed to ECR tw-mile-<you>-c12-*`.
+- `eks-stack.sh up`: `RESULT PASS up mm-<you> on eks tw-mile-<you>-c12`. The Kafka claim got a 2 GiB gp3 volume tagged
+  `Name=tw-mile-<you>-c12-kafka`.
+- `probe c1`: `PASS join 3/3`. Load ramp: `PASS step ...: 100 = 100 = 100` and `1000 = 1000 = 1000`.
+
+Known problem: on 2 x t4g.medium the DataKit pod on the node that runs Kafka and FlowPorts can stay `Pending` with
+`1 Insufficient memory`, because each component sets only a memory limit (so its request is the same 1 GiB). In the
+reference run it was unblocked by giving the DataKit container a 256Mi memory request. A fix in `k8s/` is open.
+
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.

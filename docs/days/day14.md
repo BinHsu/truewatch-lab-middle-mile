@@ -29,6 +29,13 @@ on a subnet or the VPC, because the default VPC is shared with other people's re
 **Not covered**: ALB access logs and WAF logs (both need a load balancer in front of a deliberately vulnerable
 app); routing the flow records into FlowPorts (the join runs on the laptop); account-wide collection.
 
+## Real run (2026-12-04, us-east-1)
+
+- `c14-flowlogs.sh up`: 19 s. Log group (1 day), role, and flow logs on 5 node interfaces (traffic ALL, 60 s), all
+  `ACTIVE` and tagged.
+- `c14-flowlogs.sh join c3`: 111 s including delivery. `3/3 probe requests found in the VPC flow logs`, each matched
+  by client IP + port to one `ACCEPT` record toward the app on port 8080, then `RESULT PASS flowlog join c3`.
+
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.
