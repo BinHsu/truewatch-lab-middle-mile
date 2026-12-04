@@ -67,12 +67,30 @@ up() {
   k -n "$NS" wait --for=condition=complete job/kafka-init --timeout=300s >/dev/null && pass "topic lab-events created" || fail "topic job"
   k -n "$NS" rollout status deploy/flowports --timeout=300s >/dev/null && pass "flowports ready" || fail "flowports not ready"
   [ "$FAILS" = 0 ] || result "up $NS on $CTX"
+  # Chapter 13 reconfigures a FlowPorts that chapter 12 already set up. FlowPorts 0.5.6 does not install an update of
+  # a running socket flow (lab-cef stays partial_failure; real run 2026-12-04). Its state is an in-memory emptyDir, so
+  # a restart gives a fresh, empty FlowPorts (the compose equivalent of up --force-recreate); the local state that
+  # belonged to the old instance goes with it. DataKit and the app read the source tokens from the Secret fp-tokens
+  # at start, so they are restarted after the new tokens are written.
+  local fresh=0
+  if [ -e "$STATE/admin.json" ]; then
+    k -n "$NS" rollout restart deploy/flowports >/dev/null && k -n "$NS" rollout status deploy/flowports --timeout=300s >/dev/null \
+      && pass "flowports restarted empty (it was configured before)" || { fail "flowports restart"; result "up"; }
+    rm -rf "$STATE"; fresh=1
+  fi
   pf_start || result "up"
   if [ "${1:-}" = "--with-truewatch" ]; then
     [ -n "${TW_ENV_FILE:-}" ] || { fail "--with-truewatch needs TW_ENV_FILE=<env file with DATAWAY_URL and the token>"; result up; }
     python3 "$ROOT/scripts/mm/fp-setup.py" || fail "FlowPorts setup with the TrueWatch destination"
   else python3 "$ROOT/scripts/mm/fp-setup.py" --kafka-only || fail "FlowPorts setup"; fi
   pf_stop
+  if [ "$fresh" = 1 ]; then
+    # The app pod is deleted, not rolled: a rolling restart needs room for a second app pod (1.5 GiB of limits) next
+    # to the old one, and 2 x t4g.medium have none (real run 2026-12-04: the new pod stayed Pending, Insufficient
+    # memory). Deleting the pod keeps the template; its ReplicaSet starts one again once the old one is gone.
+    k -n "$NS" rollout restart daemonset/datakit >/dev/null && k -n "$NS" delete pod -l app.kubernetes.io/name=app --wait=false >/dev/null \
+      && pass "datakit and app restarted with the new source tokens" || fail "restart datakit/app"
+  fi
   k -n "$NS" rollout status daemonset/datakit --timeout=900s >/dev/null && pass "datakit ready on every node" || fail "datakit not ready"
   k -n "$NS" rollout status deploy/app --timeout=600s >/dev/null && pass "app + netflowscout ready" || fail "app not ready"
   local v; v=$(k get pv -o jsonpath='{range .items[*]}{.spec.claimRef.namespace} {.spec.csi.volumeHandle}{"\n"}{end}' | awk -v ns="$NS" '$1 == ns {print $2}')
