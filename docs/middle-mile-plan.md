@@ -214,13 +214,18 @@ Other people's resources in the same account are out of scope: not listed, not r
 Rules for every AWS day:
 
 - Region: the one the course names (`us-east-1` unless the cohort is told otherwise; `AWS_REGION` overrides it).
-  Every AWS resource is `tw-mile-<trainee>-...` (the cluster of chapter 11 is `tw-mile-<trainee>-c11`; eksctl puts
-  `eksctl-` in front of the stacks and roles it names) and tagged `Owner=<trainee>`,
+  Every AWS resource is `tw-mile-<trainee>-...` (the cluster of chapter 11 is `tw-mile-<trainee>-c11`) and tagged
+  `Owner=<trainee>`,
   `Purpose=truewatch-lab-middle-mile`, `tw-poc=mile-week3`. Week 2's `mm-<trainee>` names stay inside Kubernetes.
 - Smallest node group that runs the lab; delete the cluster the same day. A cluster left overnight is a FAIL of that
   day's verify-empty.
+- Tools: the AWS layer (IAM roles, EKS cluster, managed node group, their deletion) is made with the aws CLI only,
+  no eksctl, Terraform or CloudFormation; then `aws eks update-kubeconfig`, and everything inside the cluster is plain
+  kubectl and kustomize, reusing the week-2 components with an `overlays/eks` (chapter 12). The cluster creator keeps
+  admin through EKS access entries (`bootstrapClusterCreatorAdminPermissions=true`, authentication mode `API`); the
+  `aws-auth` ConfigMap is not used.
 - check-clean and verify-empty on AWS (`scripts/aws/`) look for the prefix and tags across: EKS clusters, node groups,
-  EC2 instances, EBS volumes, ENIs, NAT gateways, Elastic IPs, VPCs, internet gateways, security groups, launch
+  Auto Scaling groups, EC2 instances, EBS volumes, ENIs, NAT gateways, Elastic IPs, VPCs, internet gateways, security groups, launch
   templates, load balancers, CloudWatch log groups, CloudFormation stacks, S3 buckets, IAM roles and instance
   profiles. Resources the tools create without our tags (EKS control-plane ENIs, CNI ENIs, CSI volumes, Kubernetes
   load balancers) are found by the cluster name in their tags or description. `python3 scripts/aws/test/selftest.py`
@@ -232,13 +237,14 @@ Rules for every AWS day:
 ### Day 11: An empty EKS cluster, up and down
 
 - **Goal**: create an EKS cluster with tags, see it, delete it, and prove it gone before running anything on it.
-- **Trainee steps**: `scripts/aws/check-credentials.sh`; `scripts/aws/check-clean.sh`; `scripts/aws/fetch-eksctl.sh`
-  once; `scripts/aws/eks-updown.sh up` (applies `k8s/eks/ch11-cluster.yaml`: one t4g.small arm64 node, no NAT
-  gateway, tags on every resource, then `kubectl get nodes`); `scripts/aws/eks-updown.sh down`;
+- **Trainee steps**: `scripts/aws/check-credentials.sh`; `scripts/aws/check-clean.sh`; `scripts/aws/eks-updown.sh up`
+  (aws CLI: two IAM roles, a launch template, the cluster and one t4g.small arm64 node in the account's default VPC
+  public subnets, so no VPC, NAT gateway, Elastic IP or load balancer; tags on every resource; then
+  `aws eks update-kubeconfig` into `.tools/run/aws-<you>/` and `kubectl get nodes`); `scripts/aws/eks-updown.sh down`;
   `scripts/aws/verify-empty.sh`.
 - **Checks**: check-clean `RESULT PASS`; load-ramp: not applicable (record cluster create and delete time instead);
   verify-empty `RESULT PASS` with each resource type listed `PASS no <type> tagged Owner=<you>`.
-- **Not covered**: networking beyond the default VPC layout the tool creates; private clusters.
+- **Not covered**: networking beyond the account's default VPC; private clusters; accounts without a default VPC.
 - Day page: [day11.md](days/day11.md)
 
 ### Day 12: The week-2 stack on EKS

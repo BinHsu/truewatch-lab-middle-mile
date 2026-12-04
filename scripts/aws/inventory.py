@@ -310,7 +310,23 @@ def iam(op, key, namek):
         d = aws("iam", op, region=False)
     except AwsError as e:
         return [], [str(e)]
-    return [r[namek] for r in d.get(key, []) if name_ours(r[namek])], []
+    # An instance profile is ours by its own name or by the role inside it: EKS managed node groups create their
+    # instance profile under a generated name (eks-...) around our node role.
+    return [r[namek] for r in d.get(key, []) if name_ours(r[namek])
+            or any(name_ours(x.get("RoleName")) for x in r.get("Roles", []))], []
+
+
+def asgs():
+    # EKS managed node groups run in an Auto Scaling group it names eks-<nodegroup>-<id> and tags with the cluster.
+    # describe-auto-scaling-groups has no wildcard tag filter, so the region's groups are read and only matching
+    # ones are printed.
+    try:
+        d = aws("autoscaling", "describe-auto-scaling-groups")
+    except AwsError as e:
+        return "Auto Scaling groups", [], [str(e)]
+    left = [g["AutoScalingGroupName"] for g in d.get("AutoScalingGroups", [])
+            if P in g["AutoScalingGroupName"] or tags_ours(tags_of(g))]
+    return "Auto Scaling groups", left, []
 
 
 def main():
@@ -321,6 +337,7 @@ def main():
         arns, tag_err = [], str(e)
     with ThreadPoolExecutor(max_workers=8) as pool:
         ec2_res = list(pool.map(ec2_kind, EC2))
+        f_asg = pool.submit(asgs)
         f_eks = pool.submit(eks, arns)
         f_lb = pool.submit(load_balancers, arns)
         f_logs = pool.submit(log_groups, arns)
@@ -331,7 +348,7 @@ def main():
     eks_res, lag = f_eks.result()
     for kind, left, errors in eks_res:
         report(kind, left, errors)
-    for kind, left, errors in ec2_res:
+    for kind, left, errors in ec2_res + [f_asg.result()]:
         report(kind, left, errors)
     for kind, fut in (("load balancers", f_lb), ("CloudWatch log groups", f_logs),
                       ("CloudFormation stacks", f_cfn), ("S3 buckets", f_s3)):
@@ -344,8 +361,9 @@ def main():
         print(f"FAIL tag index (resourcegroupstaggingapi get-resources Owner={T}): could not read ({tag_err})")
     else:
         print(f"PASS tag index read: {len(arns)} ARN(s) tagged Owner={T}, each checked by its own describe call above")
-    covered = (":eks:", ":logs:", ":cloudformation:", "arn:aws:s3:::", ":elasticloadbalancing:", ":ec2:")
-    other = [a for a in arns if not any(c in a for c in covered)]
+    covered = (":eks:", ":logs:", ":cloudformation:", "arn:aws:s3:::", ":elasticloadbalancing:", ":ec2:", ":autoscaling:")
+    other = [a for a in arns if not any(c in a for c in covered)
+             and not (":iam::" in a and name_ours(a.rsplit("/", 1)[-1]))]  # our-named IAM: the name checks above
     if other:  # a type this script has no describe call for: name it, cannot confirm it still exists
         print(f"FAIL other resources tagged Owner={T} (type not covered above; delete or confirm by hand): "
               + " ".join(sorted(other)))

@@ -75,11 +75,15 @@ BASE = {
     "s3api__head-bucket": {"__by__": {"--bucket": {}}},
     "iam__list-roles": {"Roles": [{"RoleName": "eksctl-prod-api-cluster-ServiceRole-ABC"},
                                   {"RoleName": "AWSServiceRoleForAmazonEKS"}]},
-    "iam__list-instance-profiles": {"InstanceProfiles": [{"InstanceProfileName": "prod-node"}]},
+    "iam__list-instance-profiles": {"InstanceProfiles": [{"InstanceProfileName": "prod-node"},
+        {"InstanceProfileName": "eks-other1", "Roles": [{"RoleName": "tw-mile-t02-c11-node-role"}]}]},
+    "autoscaling__describe-auto-scaling-groups": {"AutoScalingGroups": [
+        {"AutoScalingGroupName": "eks-prod-ng-1a2b", "Tags": [{"Key": "eks:cluster-name", "Value": "prod-api"}]},
+        {"AutoScalingGroupName": "eks-tw-mile-t02-c11-ng1-3c4d", "Tags": []}]},
 }
 OTHER_IDS = ["prod-api", "tw-mile-t02", "tw-mile-t011", "i-other", "vol-other", "eni-other", "nat-other",
              "eipalloc-other", "vpc-other", "igw-other", "sg-other", "lt-other", "k8s-prod-web", "prod-logs",
-             "AWSServiceRole", "prod-node"]
+             "AWSServiceRole", "prod-node", "eks-other1", "eks-prod-ng"]
 
 
 def add(fx, key, item, path):
@@ -166,6 +170,22 @@ LEFTOVERS = [
     ("IAM instance profile", lambda fx: add(fx, "iam__list-instance-profiles", {
         "InstanceProfileName": f"eksctl-{C}-nodegroup-ng1-NodeInstanceProfile"}, ["InstanceProfiles"]),
      "FAIL IAM instance profiles left: eksctl-"),
+    ("IAM role (course name, aws CLI path)", lambda fx: add(fx, "iam__list-roles", {
+        "RoleName": f"{C}-cluster-role"}, ["Roles"]), f"FAIL IAM roles left: {C}-cluster-role"),
+    ("instance profile EKS named eks-..., holding our node role", lambda fx: add(fx, "iam__list-instance-profiles", {
+        "InstanceProfileName": "eks-ours1", "Roles": [{"RoleName": f"{C}-node-role"}]}, ["InstanceProfiles"]),
+     "FAIL IAM instance profiles left: eks-ours1"),
+    ("cluster security group EKS created (only its aws:eks:cluster-name tag)", lambda fx: add(
+        fx, "ec2__describe-security-groups", {"GroupId": "sg-ekscl", "GroupName": "sg-generated-name",
+                                              "Tags": tags({"aws:eks:cluster-name": C})}, ["SecurityGroups"]),
+     "FAIL security groups left: sg-ekscl"),
+    ("Auto Scaling group of the node group (EKS name)", lambda fx: add(
+        fx, "autoscaling__describe-auto-scaling-groups", {"AutoScalingGroupName": f"eks-{C}-ng1-9f8e", "Tags": []},
+        ["AutoScalingGroups"]), f"FAIL Auto Scaling groups left: eks-{C}-ng1-9f8e"),
+    ("Auto Scaling group found by its cluster tag", lambda fx: add(
+        fx, "autoscaling__describe-auto-scaling-groups", {"AutoScalingGroupName": "asg-x",
+                                                          "Tags": [{"Key": "eks:cluster-name", "Value": C}]},
+        ["AutoScalingGroups"]), "FAIL Auto Scaling groups left: asg-x"),
     ("tagged resource of an uncovered type", m_tagged(f"arn:aws:kms:us-east-1:{ACCT}:key/abc"),
      "FAIL other resources tagged Owner=t01"),
     # controls that must stay PASS
@@ -177,13 +197,16 @@ LEFTOVERS = [
 results = []
 
 
-def run(script, fx, env_extra=None):
+def run(script, fx, env_extra=None, args=()):
     d = tempfile.mkdtemp(prefix="aws-selftest-")
     try:
         bindir = os.path.join(d, "bin")
         os.mkdir(bindir)
         shutil.copy(os.path.join(HERE, "fake-aws"), os.path.join(bindir, "aws"))
         os.chmod(os.path.join(bindir, "aws"), 0o755)
+        with open(os.path.join(bindir, "kubectl"), "w") as k:
+            k.write("#!/bin/sh\necho 'NAME STATUS'; echo 'ip-fake Ready'\n")
+        os.chmod(os.path.join(bindir, "kubectl"), 0o755)
         fxdir = os.path.join(d, "fx")
         os.mkdir(fxdir)
         for k, v in fx.items():
@@ -191,9 +214,10 @@ def run(script, fx, env_extra=None):
         log = os.path.join(d, "calls.log")
         open(log, "w").close()
         env = {"PATH": bindir + ":/usr/bin:/bin", "HOME": d, "TRAINEE": "t01", "AWS_REGION": "us-east-1",
-               "FAKE_AWS_DIR": fxdir, "FAKE_AWS_LOG": log, "LANG": "C"}
+               "FAKE_AWS_DIR": fxdir, "FAKE_AWS_LOG": log, "LANG": "C", "AWS_CLI_PIN": "0.0.0-fake",
+               "AWS_STATE": os.path.join(d, "state"), "KUBECTL": os.path.join(bindir, "kubectl")}
         env.update(env_extra or {})
-        r = subprocess.run(["bash", os.path.join(REPO, "scripts/aws", script)], env=env, capture_output=True,
+        r = subprocess.run(["bash", os.path.join(REPO, "scripts/aws", script), *args], env=env, capture_output=True,
                            text=True, timeout=120)
         calls = open(log).read().splitlines()
         return r.returncode, r.stdout + r.stderr, calls
@@ -214,7 +238,7 @@ check("base (only other people's resources): verify-empty RESULT PASS, exit 0",
 leaked = [i for i in OTHER_IDS if i in out]
 check("base: no other person's resource printed", not leaked, f"printed: {leaked}\n{out}")
 n_pass = sum(1 for line in out.splitlines() if line.startswith("PASS no "))
-check(f"base: one PASS line per resource type ({n_pass}, want 17)", n_pass == 17, out)
+check(f"base: one PASS line per resource type ({n_pass}, want 18)", n_pass == 18, out)
 
 for name, mut, want in LEFTOVERS:
     fx = copy.deepcopy(BASE)
@@ -250,6 +274,90 @@ check("check-credentials, wrong account: FAIL and RESULT FAIL", code == 1 and "i
 code, out, calls = run("check-clean.sh", BASE, {"EXPECT_ACCOUNT": "999999999999"})
 all_calls += calls
 check("check-clean, wrong account: stops with RESULT FAIL", code == 1 and "not EXPECT_ACCOUNT" in out, out)
+
+# ---- scripts/aws/eks-updown.sh against the fake: what it would write, and that it refuses what is not ours
+READ = ("describe-", "list-", "get-", "head-", "wait", "update-kubeconfig")
+
+
+def writes_of(calls):
+    out = []
+    for c in calls:
+        w = c.split()
+        if w[0] == "--region":
+            w = w[2:]
+        if len(w) >= 2 and not w[1].startswith(READ) and w[0] != "--version":
+            out.append(w)
+    return out
+
+
+UP = {
+    "sts__get-caller-identity__text": BASE["sts__get-caller-identity__text"],
+    "ec2__describe-vpcs__text": {"Vpcs[0].VpcId": "vpc-default"},
+    "ec2__describe-subnets__text": {"Subnets[].[SubnetId,AvailabilityZone,AvailabilityZoneId]":
+        "subnet-a\tus-east-1a\tuse1-az1\nsubnet-e\tus-east-1e\tuse1-az3\nsubnet-b\tus-east-1b\tuse1-az2\n"
+        "subnet-c\tus-east-1c\tuse1-az4"},
+    "ec2__describe-instance-type-offerings__text": {"InstanceTypeOfferings[].Location": "us-east-1a\tus-east-1b\tus-east-1e"},
+    "iam__get-role": {"__by__": {"--role-name": {}}},
+    "ec2__describe-launch-templates": {"__by__": {"--launch-template-names": {}}},
+    "eks__describe-cluster__text": {"__by__": {"--name": {}}},
+    "eks__describe-nodegroup": {"__by__": {"--nodegroup-name": {}}},
+}
+code, out, calls = run("eks-updown.sh", UP, args=["up"])
+w = writes_of(calls)
+ops_w = [" ".join(x[:2]) for x in w]
+want = ["iam create-role", "iam attach-role-policy", "iam create-role", "iam attach-role-policy",
+        "iam attach-role-policy", "iam attach-role-policy", "ec2 create-launch-template", "eks create-cluster",
+        "eks create-nodegroup"]
+check("updown up (fresh account): exit 0, kubectl shows the node", code == 0 and "ip-fake Ready" in out, out)
+check(f"updown up: writes exactly roles x2, policies x4, launch template, cluster, node group ({len(w)} writes)",
+      ops_w == want, "\n".join(ops_w) + "\n" + out)
+names = [x[x.index(o) + 1] for x in w for o in ("--role-name", "--launch-template-name", "--name", "--nodegroup-name")
+         if o in x]
+check(f"updown up: every created name starts with {C} ({len(names)} names)",
+      names and all(n.startswith(C) for n in names), str(names))
+cc = next((" ".join(x) for x in w if x[1] == "create-cluster"), "")
+check("updown up: cluster in default subnets a,b (az3 and the zone without t4g.small skipped), standard support only",
+      "subnetIds=subnet-a,subnet-b," in cc and "supportType=STANDARD" in cc and "--kubernetes-version 1.35" in cc, cc)
+check("updown up: tags Owner/Purpose/tw-poc on cluster, node group, roles and launch template",
+      w and all("Owner=t01" in " ".join(x) or '"Owner","Value":"t01"' in " ".join(x) or "Value=t01" in " ".join(x)
+          for x in w if x[1].startswith("create-")), "\n".join(" ".join(x) for x in w))
+
+fx = copy.deepcopy(UP)
+fx["iam__get-role"] = {"__by__": {"--role-name": {f"{C}-cluster-role": {"Role": {}}}}}
+fx["iam__list-role-tags__text"] = {"Tags[?Key=='Owner'].Value": "alice"}
+code, out, calls = run("eks-updown.sh", fx, args=["up"])
+check("updown up: a same-named role owned by someone else stops it before any write",
+      code == 1 and not writes_of(calls) and "not ours" in out, out)
+
+DOWN = {
+    "sts__get-caller-identity__text": BASE["sts__get-caller-identity__text"],
+    "eks__describe-cluster__text": {"__by__": {"--name": {C: {"cluster.tags.Owner": "t01"}}}},
+    "eks__describe-nodegroup": {"__by__": {"--nodegroup-name": {f"{C}-ng1": {"nodegroup": {}}}}},
+    "ec2__describe-launch-templates__text": {"__by__": {"--launch-template-names": {
+        f"{C}-lt": {"LaunchTemplates[0].Tags[?Key=='Owner'].Value": "t01"}}}},
+    "iam__get-role": {"__by__": {"--role-name": {f"{C}-cluster-role": {}, f"{C}-node-role": {}}}},
+    "iam__list-role-tags__text": {"Tags[?Key=='Owner'].Value": "t01"},
+    "iam__list-attached-role-policies__text": {"AttachedPolicies[].PolicyArn": "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"},
+    "iam__list-instance-profiles-for-role__text": {"InstanceProfiles[].InstanceProfileName": ""},
+}
+code, out, calls = run("eks-updown.sh", DOWN, args=["down"])
+w = writes_of(calls)
+ops_w = [" ".join(x[:2]) for x in w]
+want = ["eks delete-nodegroup", "eks delete-cluster", "ec2 delete-launch-template", "iam detach-role-policy",
+        "iam delete-role", "iam detach-role-policy", "iam delete-role"]
+check("updown down: node group, cluster, launch template, then both roles (policies detached first)",
+      code == 0 and ops_w == want, "\n".join(ops_w) + "\n" + out)
+fx = copy.deepcopy(DOWN)
+fx["eks__describe-cluster__text"] = {"__by__": {"--name": {C: {"cluster.tags.Owner": "alice"}}}}
+code, out, calls = run("eks-updown.sh", fx, args=["down"])
+check("updown down: a same-named cluster owned by someone else is not deleted (no write at all)",
+      code == 1 and not writes_of(calls) and "not ours" in out, out)
+fx = {k: v for k, v in DOWN.items() if k.startswith("sts")}
+fx.update({"eks__describe-cluster__text": {"__by__": {"--name": {}}},
+           "ec2__describe-launch-templates__text": {"__by__": {"--launch-template-names": {}}},
+           "iam__get-role": {"__by__": {"--role-name": {}}}})
+code, out, calls = run("eks-updown.sh", fx, args=["down"])
+check("updown down on an empty account: exit 0, no write (re-runnable)", code == 0 and not writes_of(calls), out)
 
 ops = sorted({" ".join(c.split()[:2]) for c in all_calls})
 writes = [o for o in ops if o != "--version" and not o.split()[-1].startswith(("describe-", "list-", "get-", "head-"))]

@@ -6,10 +6,17 @@ Chapter 11 (week 3). Goal, steps and checks: [the plan](../middle-mile-plan.md).
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.
 
-1. Create an EKS cluster and node group with `Owner` and `Purpose` tags on every resource.
+1. Create an EKS cluster and node group with the aws CLI, with `Owner`, `Purpose` and `tw-poc` tags on every resource.
 2. Run the AWS `check-clean` and read one `PASS` line per resource type.
 3. Delete the cluster and get `RESULT PASS verify-empty` the same day.
 4. Explain why cost per trainee needs a cost-allocation tag and who decides that.
+
+How you get into the cluster: `eks-updown.sh up` creates it with authentication mode `API` and
+`bootstrapClusterCreatorAdminPermissions=true`, so EKS gives the identity that created it an access entry with
+cluster-admin. `aws eks update-kubeconfig` then writes a kubeconfig that asks `aws eks get-token` for a token as that
+same identity. Nobody edits the `aws-auth` ConfigMap; to let a second person in you would add an access entry
+(`aws eks create-access-entry`), not a ConfigMap line. If you rerun with a different AWS profile than the one that
+created the cluster, `kubectl` answers `Unauthorized`.
 
 My notes (what surprised me, what I would do differently):
 
