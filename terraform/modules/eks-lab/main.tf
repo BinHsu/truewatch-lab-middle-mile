@@ -154,7 +154,7 @@ resource "aws_launch_template" "node" {
     for_each = toset(["instance", "volume", "network-interface"])
     content {
       resource_type = tag_specifications.key
-      tags          = local.tags
+      tags          = merge(local.tags, { Name = "${local.cluster}-node" })
     }
   }
 }

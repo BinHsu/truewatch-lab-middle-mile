@@ -10,7 +10,8 @@ Run: python3 scripts/tf/test/selftest.py      (first run downloads the pinned pr
 3. Mutations: the chapter tests must FAIL when the module's tw-poc tag or the cluster prefix is changed.
 4. verify-empty (scripts/aws/verify-empty.sh, unchanged) on the shapes Terraform leaves: each planted week-4 leftover
    must FAIL, other people's c17 cluster must not.
-5. tf.sh destroy order with a fake terraform and the fake aws: chapter 17 refuses while 19 or 18 have state; after
+5. tf.sh destroy order with a fake terraform and the fake aws: chapter 17 refuses while 19 has state, never waits for the
+   TrueWatch key of 18 and never stops because the cluster is half gone; after
    destroy it sweeps only available volumes tagged Owner + Purpose + tw-poc=mile-week4.
 6. eks-job.py and the EKS overlay with EKS_CH=17 (week 4) and unset (week 3, unchanged); then the week-3 self-test.
 """
@@ -93,8 +94,8 @@ missing = [f"{t}.{n}" for t, n, b in blocks if t not in UNTAGGABLE and not re.se
 check(f"module eks-lab: every taggable resource sets tags = local.tags ({len(blocks)} resources)",
       blocks and not missing, f"missing: {missing}")
 lt = next((b for t, n, b in blocks if t == "aws_launch_template"), "")
-check("module eks-lab: launch template copies the tags onto instance, volume and network interface",
-      '["instance", "volume", "network-interface"]' in lt and "tags          = local.tags" in lt, lt)
+check("module eks-lab: launch template copies the tags and a Name with our prefix onto instance, volume and network interface",
+      '["instance", "volume", "network-interface"]' in lt and "tags          = merge(local.tags, { Name = \"${local.cluster}-node\" })" in lt, lt)
 names = [n for t, _, b in blocks for n in re.findall(r'^  (?:name|node_group_name)\s*=\s*"([^"]+)"', b, re.M)]
 check(f"module eks-lab: every literal name is built from local.cluster ({len(names)} names)",
       names and all(n.startswith("${local.cluster}") for n in names), str(names))
@@ -148,7 +149,10 @@ def run(cmd, fx, env_extra=None, extra_bin=None):
         env = {"PATH": bindir + ":/usr/bin:/bin", "HOME": d, "TRAINEE": "t01", "AWS_REGION": "us-east-1",
                "FAKE_AWS_DIR": fxdir, "FAKE_AWS_LOG": log, "FAKE_TF_LOG": os.path.join(d, "tf.log"), "LANG": "C"}
         env.update(env_extra or {})
-        r = subprocess.run(["bash", *cmd], env=env, capture_output=True, text=True, timeout=120, cwd=REPO)
+        try:
+            r = subprocess.run(["bash", *cmd], env=env, capture_output=True, text=True, timeout=60, cwd=REPO, stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            r = subprocess.CompletedProcess(cmd, 124, "", "no end after 60 s")
         calls = open(log).read().splitlines()
         tfcalls = open(env["FAKE_TF_LOG"]).read().splitlines() if os.path.exists(env["FAKE_TF_LOG"]) else []
         return r.returncode, r.stdout + r.stderr, calls, tfcalls
@@ -248,6 +252,26 @@ try:
                      and "Name=tag:tw-poc,Values=mile-week4" in c and "Name=status,Values=available" in c for c in dv), str(dv))
     check("tf.sh: terraform state under .tools/run/tf-<trainee>/ is git-ignored",
           subprocess.run(["git", "check-ignore", "-q", os.path.join(sd, "c17.tfstate")], cwd=REPO).returncode == 0)
+    # A cluster costs money: neither a lost TrueWatch key nor a half-finished earlier destroy may block destroy 17.
+    kd = os.path.join(REPO, ".tools/run", f"aws-{T}")
+    kc = "apiVersion: v1\nkind: Config\nclusters: [{name: c, cluster: {server: 'https://127.0.0.1:9'}}]\ncontexts: [{name: c, context: {cluster: c, user: u}}]\nusers: [{name: u, user: {}}]\ncurrent-context: c\n"
+    clear = {"TRAINEE": T, "FAKE_TF_CLEAR": os.path.join(sd, "c17.tfstate")}
+    for label, c18, cluster, kcfg in (("chapter 18 has state and there is no API key", True, None, False),
+                                      ("kubeconfig left, cluster already gone", False, {}, True),
+                                      ("kubeconfig left, cluster there, no node answers", False, {f"tw-mile-{T}-c17": {}}, True)):
+        json.dump(STATE_FULL, open(os.path.join(sd, "c17.tfstate"), "w"))
+        json.dump(STATE_FULL if c18 else STATE_EMPTY, open(os.path.join(sd, "c18.tfstate"), "w"))
+        if kcfg:
+            os.makedirs(kd, exist_ok=True)
+            open(os.path.join(kd, "kubeconfig"), "w").write(kc)
+        f2 = {**fx, **({} if cluster is None else {"eks__describe-cluster": {"__by__": {"--name": cluster}}})}
+        code, out, calls, tfc = run(TFSH + ["destroy", "17"], f2, {**clear, "TF_YES": "1", "KUBECTL_LIMIT": "5"}, {"terraform": FAKE_TF})
+        check(f"tf.sh destroy 17, {label}: the cluster is destroyed, without a prompt",
+              code == 0 and "destroy -input=false -auto-approve" in tfc and "state c17 is empty" in out
+              and (not c18 or "WARN chapter 18" in out), out + str(tfc))
+    json.dump(STATE_FULL, open(os.path.join(sd, "c17.tfstate"), "w"))
+    code, out, calls, tfc = run(TFSH + ["destroy", "17"], fx, clear, {"terraform": FAKE_TF})
+    check("tf.sh without TF_YES=1: terraform asks for yes", "destroy -input=true" in tfc, str(tfc))
     code, out, calls, tfc = run(TFSH + ["init", "17"], fx, {"TRAINEE": T}, {"terraform": FAKE_TF})
     ini = next((c for c in tfc if c.startswith("init")), "")
     check("tf.sh init 17: lock file read-only, local state path .tools/run/tf-<trainee>/c17.tfstate",

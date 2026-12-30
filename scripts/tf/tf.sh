@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Week 4 (chapters 16-20): the week-3 AWS layer as Terraform. This wrapper only adds what Terraform itself does not
 # know: where the state lives, which account and trainee, the kubeconfig, what must go before `terraform destroy`
-# (the in-cluster stack, so the CSI driver deletes the Kafka volume while it still runs; chapters 19 and 18 before 17),
+# (the in-cluster stack, so the CSI driver deletes the Kafka volume while it still runs; chapter 19 before 17),
 # and the leftover sweep and verify-empty after it.
 #   TRAINEE=<you> AWS_PROFILE=<p> [EXPECT_ACCOUNT=<12 digits>] scripts/tf/tf.sh init    <16|17|18|19>
 #   TRAINEE=<you> AWS_PROFILE=<p> scripts/tf/tf.sh plan    <16|17|18|19>   # read-only; exit 2 = changes (drift)
 #   TRAINEE=<you> AWS_PROFILE=<p> scripts/tf/tf.sh apply   <16|17|18|19>   # shows the plan, asks yes
-#   TRAINEE=<you> AWS_PROFILE=<p> scripts/tf/tf.sh destroy <16|17|18|19>
+#   TRAINEE=<you> AWS_PROFILE=<p> scripts/tf/tf.sh destroy <16|17|18|19>   # re-runnable after a break; 17 needs no TrueWatch key
 #   TRAINEE=<you> AWS_PROFILE=<p> scripts/tf/tf.sh state   <16|17|18|19>   # terraform state list
 #   TRAINEE=<you> AWS_PROFILE=<p> scripts/tf/tf.sh join    <marker>        # chapter 19: probe + flow-log join
 # Chapter 18 (TrueWatch monitor) needs TRUEWATCH_ACCESS_TOKEN and TF_VAR_truewatch_end_point in the environment,
@@ -23,6 +23,8 @@ TF="${TERRAFORM:-terraform}"
 TF_PIN="${TF_PIN:-1.15}"                      # the chapters say required_version ~> 1.15
 PURPOSE="truewatch-lab-middle-mile"; TW_POC="mile-week4"
 CMD="${1:-}"; CH="${2:-}"
+# apply and destroy show the plan and ask for yes; TF_YES=1 answers it (for a run without a terminal: read `plan` first)
+ASK=(-input=true); [ "${TF_YES:-}" != 1 ] || ASK=(-input=false -auto-approve)
 die() { echo "FAIL $*"; exit 1; }
 t0=$(date +%s); step() { echo "INFO [$(( $(date +%s) - t0 )) s] $*"; }
 
@@ -88,21 +90,35 @@ apply() {
   case "$CH" in 16|17) command -v "${KUBECTL:-kubectl}" >/dev/null || die "kubectl not found: run scripts/mm/fetch-kubectl.sh" ;; esac
   [ "$CH" != 19 ] || [ "$(count_state 17)" -gt 0 ] || die "chapter 19 needs the chapter-17 cluster: scripts/tf/tf.sh apply 17"
   [ "$CH" != 16 ] || [ "$(count_state 17)" = 0 ] || die "chapter 17 is still applied; one cluster at a time"
-  tf apply -input=true
+  tf apply "${ASK[@]}"
   step "apply c$CH finished"
   case "$CH" in 16|17) kubeconfig "$CH"; KUBECONFIG="$KCFG" "${KUBECTL:-kubectl}" get nodes -o wide ;; esac
+}
+in_cluster_down() {  # before destroy 17: delete the namespace, so the CSI driver deletes the Kafka volume. Best effort: a
+  # half-finished earlier destroy (nodes or cluster already gone) must not block the rest; the sweep below takes the volume
+  local out n
+  [ -f "$KCFG" ] || { step "no kubeconfig $KCFG: in-cluster teardown skipped; leftover volumes are deleted below"; return 0; }
+  if ! out=$(aws --region "$AWS_REGION" eks describe-cluster --name "tw-mile-$TRAINEE-c17" --output json 2>&1); then
+    grep -q ResourceNotFound <<<"$out" || die "describe-cluster tw-mile-$TRAINEE-c17: $out"
+    step "cluster tw-mile-$TRAINEE-c17 is already gone: in-cluster teardown skipped"; return 0
+  fi
+  # 60 s limit from outside: kubectl retries for minutes when the API server does not answer, whatever --request-timeout says
+  n=$(KUBECONFIG="$KCFG" python3 -I -c 'import subprocess,sys; sys.exit(subprocess.run(sys.argv[2:], timeout=int(sys.argv[1])).returncode)' \
+        "${KUBECTL_LIMIT:-60}" "${KUBECTL:-kubectl}" get nodes --no-headers 2>/dev/null | grep -c . || true)
+  [ "$n" -gt 0 ] || { step "no node answers: in-cluster teardown skipped; leftover volumes are deleted below"; return 0; }
+  EKS_CH=17 bash "$ROOT/scripts/aws/eks-stack.sh" down || step "in-cluster teardown did not finish; going on, leftover volumes are deleted below"
 }
 destroy() {
   chdir_ch "$CH"; need_tf
   if [ "$CH" = 18 ]; then tw_env; else need_aws; fi
   if [ "$CH" = 17 ]; then
     [ "$(count_state 19)" = 0 ] || die "chapter 19 (flow logs) still has resources: scripts/tf/tf.sh destroy 19 first"
-    [ "$(count_state 18)" = 0 ] || die "chapter 18 (TrueWatch monitor) still has resources: scripts/tf/tf.sh destroy 18 first"
-    if [ -f "$KCFG" ]; then
-      EKS_CH=17 bash "$ROOT/scripts/aws/eks-stack.sh" down || die "in-cluster teardown failed; fix it before terraform destroy (the CSI driver must delete the Kafka volume)"
-    else step "no kubeconfig $KCFG: in-cluster teardown skipped; leftover volumes are deleted below"; fi
+    # The monitor of chapter 18 lives in TrueWatch and costs nothing; the cluster costs money. A lost API key must not
+    # keep the cluster alive, so this is a warning, not a stop.
+    [ "$(count_state 18)" = 0 ] || echo "WARN chapter 18 (TrueWatch monitor) is still in its state; the cluster is destroyed anyway. Later: scripts/tf/tf.sh destroy 18 with a working API key, or delete the monitor \"[tw-mile-$TRAINEE-c18] Beacon finding arrived\" in the console"
+    in_cluster_down
   fi
-  tf destroy -input=true
+  tf destroy "${ASK[@]}"
   step "destroy c$CH finished"
   if [ "$CH" = 17 ]; then
     # volumes the CSI driver made (StorageClass tags) and could not delete before the cluster went; not in the state
@@ -115,6 +131,7 @@ destroy() {
       aws --region "$AWS_REGION" ec2 delete-volume --volume-id "$v" >/dev/null; step "leftover EBS volume $v deleted"
     done < <(tr '\t' '\n' <<<"$vols")
   fi
+  [ "$CH" != 17 ] || rm -rf "$ROOT/.tools/run/$TRAINEE"   # FlowPorts login and source tokens of the cluster that is gone
   case "$CH" in 16|17) rm -f "$KCFG" "$AWS_RUN/registry"; rmdir "$AWS_RUN" 2>/dev/null || true ;; esac
   [ "$(count_state "$CH")" = 0 ] || die "state c$CH still lists resources after destroy"
   step "state c$CH is empty; now: TRAINEE=$TRAINEE TW_POC=$TW_POC scripts/aws/verify-empty.sh"

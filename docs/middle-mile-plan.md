@@ -321,7 +321,8 @@ group, nothing left overnight, our observation read-only. Changes:
 - State: local only, `.tools/run/tf-<trainee>/c<NN>.tfstate` (git-ignored); no remote backend, no locking (one person,
   one laptop). `allowed_account_ids` refuses any account but `EXPECT_ACCOUNT` when that is set.
 - `scripts/tf/tf.sh` adds what Terraform does not know: the kubeconfig after apply; before `destroy 17`, the
-  in-cluster teardown (so the CSI driver deletes the Kafka volume) and a refusal while 19 or 18 still hold resources;
+  in-cluster teardown (so the CSI driver deletes the Kafka volume) and a refusal while 19 still holds resources (18 only warns: a lost
+  TrueWatch key must not keep a paid cluster alive);
   after it, a sweep of available volumes tagged with the trainee's name and `tw-poc=mile-week4`.
 - Inside the cluster nothing changes: the week-3 scripts with `EKS_CH=17` (cluster name, ECR repository names, volume
   tag). No Kubernetes or Helm Terraform provider.

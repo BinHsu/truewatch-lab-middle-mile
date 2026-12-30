@@ -18,8 +18,11 @@ Every command runs with `TRAINEE=<you> AWS_PROFILE=<profile>` (and `EXPECT_ACCOU
    `tw-mile-<you>-c19-flowlogs` -> change the retention from 1 day to 3 days. Then `scripts/tf/tf.sh plan 19`: it
    ends `RESULT CHANGES plan c19 (exit 2)` and shows `retention_in_days = 3 -> 1`. `scripts/tf/tf.sh apply 19` puts
    it back; `plan 19` again -> `RESULT PASS plan c19: no changes`. Touch only your own log group.
-3. Destroy, in this order (the script refuses `destroy 17` while 19 or 18 still hold resources):
+3. Destroy, in this order (the script refuses `destroy 17` while 19 still holds resources):
    `scripts/tf/tf.sh destroy 19`, `TW_TF_ENV_FILE=<file> scripts/tf/tf.sh destroy 18`, `scripts/tf/tf.sh destroy 17`.
+   No API key any more? Destroy 19 and 17 all the same: the cluster costs money, the monitor does not. The script warns
+   and names the monitor; delete it in the console. If a destroy breaks off (expired AWS sign-in), sign in and run the
+   same command again.
 4. `TW_POC=mile-week4 scripts/aws/verify-empty.sh` -> `RESULT PASS`, one `PASS no <type>` line for each of the 20
    resource types.
 
