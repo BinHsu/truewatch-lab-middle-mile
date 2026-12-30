@@ -10,9 +10,7 @@ All three go through one FlowPorts instance, which parses each format once and d
 TrueWatch and Kafka (`acks=all`). The three views are then joined: by `trace_id`, then by client IP + source port, then
 by client IP + path + device time.
 
-This repository is the runnable part of the write-up
-[One attack, three views, one pipeline](https://binhsu.github.io/posts/one-attack-three-views-one-pipeline/). Everything here was written for the lab; the
-third-party software it uses is downloaded from its publishers and checked against pinned SHA-256 values, never
+Everything here was written for the lab; the third-party software it uses is downloaded from its publishers and checked against pinned SHA-256 values, never
 copied into this repository.
 
 ```
@@ -23,12 +21,13 @@ copied into this repository.
    └──CEF over TCP (one line per request) ───────────────▶┘            └──▶ Kafka 4.3.2 (acks=all)
 ```
 
-## Course: chapters 1-15
+## Course: chapters 1-20
 
-This repository is also the entry point of a self-paced observability course, **chapters 1-15**. It is written for
+This repository is also the entry point of a self-paced observability course, **chapters 1-20**. It is written for
 new colleagues, customers and anyone curious. A chapter is one self-paced unit; if you take the course as a new hire,
 do one per working day. Everything uses public information only: you bring **your own** TrueWatch workspace and, for
-chapters 11-15, **your own** AWS account.
+chapters 11-20, **your own** AWS account (about 0.12 to 0.18 USD per hour while a cluster is up). New here? Start with
+[chapter 1 in the first-mile lab](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1#chapter-by-chapter-the-commands) and come back for chapter 6.
 
 Every chapter ends with the same three checks, each printing one `PASS ...` / `FAIL ...` line per item and a last
 line `RESULT PASS <check>` or `RESULT FAIL <check> (<n> failing checks)`: **check-clean** before you start,
@@ -37,11 +36,11 @@ line `RESULT PASS <check>` or `RESULT FAIL <check> (<n> failing checks)`: **chec
 
 | Chapter | Where | Topic | Steps and checks | Day page |
 |---|---|---|---|---|
-| 1 | Docker Compose, first-mile lab | DataWay, the shortest path | [first-mile v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) (`scripts/check/check-credentials.sh` first) | [day01](docs/days/day01.md) |
-| 2 | Docker Compose, first-mile lab | DataKit in front | [first-mile v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) | [day02](docs/days/day02.md) |
-| 3 | Docker Compose, first-mile lab | DDTrace and StatsD | [first-mile v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) | [day03](docs/days/day03.md) |
-| 4 | Docker Compose, first-mile lab | OpenTelemetry, and testing what you send | [first-mile v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) | [day04](docs/days/day04.md) |
-| 5 | Docker Compose, first-mile lab | Monitor, alert, dashboard as code | [first-mile v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) | [day05](docs/days/day05.md) |
+| 1 | Docker Compose, first-mile lab | DataWay, the shortest path | [first-mile v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1#chapter-by-chapter-the-commands) (`scripts/check/check-credentials.sh` first) | [day01](docs/days/day01.md) |
+| 2 | Docker Compose, first-mile lab | DataKit in front | [first-mile v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1#chapter-by-chapter-the-commands) | [day02](docs/days/day02.md) |
+| 3 | Docker Compose, first-mile lab | DDTrace and StatsD | [first-mile v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1#chapter-by-chapter-the-commands) | [day03](docs/days/day03.md) |
+| 4 | Docker Compose, first-mile lab | OpenTelemetry, and testing what you send | [first-mile v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1#chapter-by-chapter-the-commands) | [day04](docs/days/day04.md) |
+| 5 | Docker Compose, first-mile lab | Monitor, alert, dashboard as code | [first-mile v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1#chapter-by-chapter-the-commands) | [day05](docs/days/day05.md) |
 | 6 | Local Kubernetes (colima + k3s) | Namespace, Kafka, and clean hands | `scripts/mm/chapter.sh 6`, manifests `k8s/chapters/ch06` | [day06](docs/days/day06.md) |
 | 7 | Local Kubernetes | FlowPorts as the pipe, CEF at the perimeter | `scripts/mm/chapter.sh 7`, `k8s/chapters/ch07` | [day07](docs/days/day07.md) |
 | 8 | Local Kubernetes | The app, Beacon, and DataKit as a DaemonSet | `scripts/mm/chapter.sh 8`, `k8s/chapters/ch08` | [day08](docs/days/day08.md) |
@@ -59,7 +58,7 @@ line `RESULT PASS <check>` or `RESULT FAIL <check> (<n> failing checks)`: **chec
 | 20 | AWS, Terraform | Load, cost, drift; then terraform destroy and leave nothing behind | planned: `scripts/tf/tf.sh destroy 19/18/17`, then `verify-empty.sh` | [day20](docs/days/day20.md) |
 
 Chapters 1-5 live in the first-mile lab, which has its own copies of the checks (`scripts/check/` in
-[v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0)); its course table links back here. The full plan, with goals, expected output and what each chapter
+[v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1)); its course table links back here. The full plan, with goals, expected output and what each chapter
 does not cover: [docs/middle-mile-plan.md](docs/middle-mile-plan.md). Chapters 16-20 (week 4) repeat chapters
 11-15 with the AWS layer written as Terraform, after you have built each piece by hand with the aws CLI; they are built
 and tested offline (`python3 scripts/tf/test/selftest.py`), not yet run against AWS.
@@ -68,6 +67,26 @@ and tested offline (`python3 scripts/tf/test/selftest.py`), not yet run against 
 [colima](https://github.com/abiosoft/colima) able to run a k3s profile (4 CPU, 8 GiB, 40 GiB disk). kubectl comes
 pinned by SHA-256 from `scripts/mm/fetch-kubectl.sh`. A TrueWatch workspace is optional in chapters 6-10 (Kafka is the
 destination by default) and needed again in chapter 13.
+
+- **Processor**: chapters 6-20 need an arm64 machine (Apple silicon, or arm64 Linux). The third-party binaries, kubectl
+  and the images are pinned for arm64; `scripts/mm/fetch-kubectl.sh` stops on an Intel or AMD machine
+  ([gap list](docs/gap-list.md) row 6). Chapters 1-5 do not have this limit.
+- **Memory**: the k3s VM takes 8 GiB, so 16 GiB in the laptop.
+- **A network that inspects TLS** (many company laptops): the VM does not know your organisation's root CA, and image
+  pulls fail with a certificate error. Save that CA as a PEM file and start with
+  `MM_EXTRA_CA_PEM=<file> scripts/mm/cluster-up.sh`; it is trusted inside this VM only.
+
+**What you need for chapters 11-20**: the laptop of chapters 6-10 (it builds the images), the
+[aws CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) v2, and an AWS account in which
+you may create IAM roles, EKS clusters, ECR repositories and VPC flow logs, with its default VPC in place. Chapters 16-20
+also need [Terraform](https://developer.hashicorp.com/terraform/install) 1.15 or later. Before chapter 11:
+
+```bash
+scripts/fetch-vendor.sh && scripts/mm/fetch-kubectl.sh                    # if this is a fresh clone
+export TRAINEE=you AWS_PROFILE=your-profile AWS_REGION=us-east-1
+export AWS_CLI_PIN=$(aws --version | cut -d' ' -f1 | cut -d/ -f2)         # the scripts were run with 2.37.5
+scripts/aws/check-credentials.sh                                          # shows which account you are in
+```
 
 One chapter on the laptop (`TRAINEE` = lowercase letters and digits; every object is in namespace `mm-<you>` and
 labelled `Owner=<you>`):

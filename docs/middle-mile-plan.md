@@ -1,15 +1,15 @@
-# Middle-mile lab plan: fifteen chapters
+# Middle-mile lab plan: twenty chapters
 
-This lab is chapters 6-15 of a self-paced course of fifteen chapters, for new colleagues, customers and anyone curious
-(course table: [README](../README.md#course-chapters-1-15)). A chapter is one self-paced unit; a new hire may take one
+This lab is chapters 6-20 of a self-paced course of twenty chapters, for new colleagues, customers and anyone curious
+(course table: [README](../README.md#course-chapters-1-20)). A chapter is one self-paced unit; a new hire may take one
 per working day, so the plan also calls a chapter a "day". Each chapter adds one piece, ends with three checks that
 print `PASS` or `FAIL`, and ends with a short page the reader fills in ([docs/days/](days/)). Public information only:
-readers bring their own TrueWatch workspace and, for chapters 11-15, their own AWS account. "Trainee" below means
+readers bring their own TrueWatch workspace and, for chapters 11-20, their own AWS account. "Trainee" below means
 the reader; `TRAINEE` is the name that scopes their objects.
 
 | Week | Where it runs | Days | Lab |
 |---|---|---|---|
-| 1 | Docker Compose on the trainee's laptop | Day 1-5 | [truewatch-lab-first-mile v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0), with its own check scripts (`scripts/check/`) |
+| 1 | Docker Compose on the trainee's laptop | Day 1-5 | [truewatch-lab-first-mile v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1), with its own check scripts (`scripts/check/`) |
 | 2 | Local Kubernetes (colima with k3s, profile `mm-local`) | Day 6-10 | this repository, one overlay per chapter in `k8s/chapters/ch06`-`ch10` |
 | 3 | AWS: an EKS cluster the trainee builds, runs and deletes in their own AWS account | Day 11-15 | this repository, `scripts/aws/` and `k8s/overlays/eks` (chapter 12 on) |
 | 4 | AWS again, the same material with the AWS layer as Terraform | Day 16-20 | this repository, `terraform/ch16`-`ch19`, `scripts/tf/tf.sh` (planned; built offline) |
@@ -52,18 +52,18 @@ netflowscout) and one overlay per chapter in `k8s/chapters/chNN`, each the previ
 `scripts/mm/chapter.sh N` applies `ch06`, then `ch07`, ... up to `chNN`, each on top of the last, so a reader who
 kept chapter N-1 running and one who starts from empty end up with the same objects. The full stack in one apply is
 still `k8s/overlays/local` (`scripts/mm/up.sh`); it renders the same objects as `ch10`. Week-1 checks are the
-first-mile lab's own (`scripts/check/` in v0.4.0) and have the same `PASS`/`FAIL`/`RESULT` form.
+first-mile lab's own (`scripts/check/` in v0.4.1) and have the same `PASS`/`FAIL`/`RESULT` form.
 
 ---
 
 ## Week 1: first-mile, chapters 1-5
 
-The first-mile lab, [v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0), carries chapters 1-5 and its own four checks in `scripts/check/`:
+The first-mile lab, [v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1), carries chapters 1-5 and its own four checks in `scripts/check/`:
 `check-credentials.sh` (chapter 1: owl present, API key accepted, DataWay token from the same workspace),
 `check-clean.sh` (no container, volume, network or image of its Compose project), `load-ramp.sh [counts...]` (per step,
 points sent = points found in the reader's workspace under that step's `run=` marker; default `5 50`) and
 `verify-empty.sh`. Each chapter's earlier tags show the lab as it was when that chapter shipped; the check scripts are
-run from v0.4.0 whichever chapter the reader is on. Its README has the course table for chapters 1-5 and links back
+run from v0.4.1 whichever chapter the reader is on. Its README has the course table for chapters 1-5 and links back
 here.
 
 | Day | First-mile tags | Ingest path or topic |
@@ -218,8 +218,11 @@ Rules for every AWS day:
   Every AWS resource is `tw-mile-<trainee>-...` (the cluster of chapter 11 is `tw-mile-<trainee>-c11`) and tagged
   `Owner=<trainee>`,
   `Purpose=truewatch-lab-middle-mile`, `tw-poc=mile-week3`. Week 2's `mm-<trainee>` names stay inside Kubernetes.
-- Smallest node group that runs the lab; delete the cluster the same day. A cluster left overnight is a FAIL of that
-  day's verify-empty.
+- Smallest node group that runs the lab. Chapters 11 and 16 delete their cluster the same day. The cluster of chapter 12
+  stays until the end of chapter 15 (chapter 17: until 20) and costs about 4.4 USD per 24 hours at list prices, about
+  15 USD for four chapters in four days. To pay less, take the four chapters in one or two days, or run `down` in the
+  evening and `up`, `images`, `up` the next day (about 25 minutes). A cluster you do not plan to use the next day is a
+  FAIL of that day's verify-empty.
 - Tools: the AWS layer (IAM roles, EKS cluster, managed node group, their deletion) is made with the aws CLI only,
   no eksctl, Terraform or CloudFormation; then `aws eks update-kubeconfig`, and everything inside the cluster is plain
   kubectl and kustomize, reusing the week-2 components with an `overlays/eks` (chapter 12). The cluster creator keeps

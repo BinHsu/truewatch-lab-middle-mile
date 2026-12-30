@@ -18,6 +18,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 TRAINEE="${TRAINEE:-t01}"
 case "$TRAINEE" in *[!a-z0-9]*|"") echo "FAIL TRAINEE must be lowercase letters/digits, got '$TRAINEE'"; exit 2 ;; esac
 export AWS_REGION="${AWS_REGION:-us-east-1}" AWS_PAGER=""
+export PATH="$ROOT/.tools/bin:$PATH"          # kubectl from scripts/mm/fetch-kubectl.sh, as in scripts/mm/lib.sh
 TF="${TERRAFORM:-terraform}"
 TF_PIN="${TF_PIN:-1.15}"                      # the chapters say required_version ~> 1.15
 PURPOSE="truewatch-lab-middle-mile"; TW_POC="mile-week4"
@@ -84,6 +85,7 @@ plan() {
 apply() {
   chdir_ch "$CH"; need_tf
   if [ "$CH" = 18 ]; then tw_env; else need_aws; fi
+  case "$CH" in 16|17) command -v "${KUBECTL:-kubectl}" >/dev/null || die "kubectl not found: run scripts/mm/fetch-kubectl.sh" ;; esac
   [ "$CH" != 19 ] || [ "$(count_state 17)" -gt 0 ] || die "chapter 19 needs the chapter-17 cluster: scripts/tf/tf.sh apply 17"
   [ "$CH" != 16 ] || [ "$(count_state 17)" = 0 ] || die "chapter 17 is still applied; one cluster at a time"
   tf apply -input=true

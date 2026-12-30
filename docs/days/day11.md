@@ -2,6 +2,21 @@
 
 Chapter 11 (week 3). Goal, steps and checks: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
 
+## Commands
+
+Prerequisites and exports: [README, chapters 11-20](../../README.md#course-chapters-1-20). Then:
+
+```bash
+scripts/aws/check-credentials.sh        # RESULT PASS; read the account and the role it prints
+scripts/aws/check-clean.sh              # RESULT PASS
+scripts/aws/eks-updown.sh up            # ends with one node Ready
+scripts/aws/eks-updown.sh down
+scripts/aws/verify-empty.sh             # RESULT PASS
+```
+
+Real run (2026-12-04, us-east-1): `up` 584 s (cluster ACTIVE after 452 s, node group after 579 s), one node `Ready`,
+`v1.35.9`, `aarch64`; `verify-empty` `RESULT PASS`; about 0.04 USD at list prices.
+
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.

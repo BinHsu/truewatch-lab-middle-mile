@@ -13,8 +13,8 @@ EKS cluster you build with the aws CLI, and the Day 9 three-way join repeated th
 2. `CHAPTER=12 scripts/aws/eks-updown.sh up`: the chapter-11 pieces named `tw-mile-<you>-c12*`, but 2 x t4g.medium
    nodes, plus an IAM role for the EBS CSI driver (EKS Pod Identity, no OIDC provider), the add-ons
    `eks-pod-identity-agent` and `aws-ebs-csi-driver`, and four ECR repositories `tw-mile-<you>-c12-<image>`.
-   Keep this cluster until the end of Day 15.
-3. `scripts/aws/eks-stack.sh images`: builds the four lab images for arm64 on your laptop and pushes them to your ECR.
+   Keep this cluster until the end of Day 15 (about 4.4 USD per 24 hours; how to pay less is in the plan, week 3).
+3. `scripts/mm/cluster-up.sh` (its docker builds the images), then `scripts/aws/eks-stack.sh images`: builds the four lab images for arm64 on your laptop and pushes them to your ECR.
    Nodes cannot pull images that exist only on a laptop.
 4. `scripts/aws/eks-stack.sh up`: applies `k8s/overlays/eks` and configures FlowPorts (Kafka destination only).
 5. `scripts/aws/eks-stack.sh probe c1`: the story probe and `join-kafka.py` on the Kafka copy.

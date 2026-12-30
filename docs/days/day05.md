@@ -1,6 +1,6 @@
 # Day 5: Monitor, alert, dashboard as code
 
-Chapter 5 (week 1). Steps and checks: the first-mile lab, [v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0) (`scripts/check/`); goal and mapping: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
+Chapter 5 (week 1). Commands, in order: the first-mile lab, [Chapter by chapter](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1#chapter-by-chapter-the-commands); goal and mapping: [the plan](../middle-mile-plan.md). Fill this page in at the end of the day.
 
 ## What I learned today
 
@@ -9,7 +9,8 @@ Each item is something you can now do; tick it only when that day's `PASS` outpu
 1. Build monitor -> alert policy -> email -> dashboard with `terraform apply`.
 2. Fire the monitor on purpose and receive exactly one critical event and one email.
 3. Remove it all with `terraform destroy` and show `terraform state list` empty.
-4. Ask the workspace a read-only question through MCP (optional part).
+4. Turn a log count into a generated metric, put a monitor on it, and show `RESULT PASS gm-count`.
+5. Ask the workspace a read-only question through MCP (optional part).
 
 My notes (what surprised me, what I would do differently):
 

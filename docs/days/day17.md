@@ -13,8 +13,8 @@ Every command runs with `TRAINEE=<you> AWS_PROFILE=<profile>` (and `EXPECT_ACCOU
 
 1. check-clean as on Day 16; `scripts/tf/tf.sh init 17`; `scripts/tf/tf.sh plan 17` (read it: 3 roles, the add-ons
    `eks-pod-identity-agent` and `aws-ebs-csi-driver` with its Pod Identity association, 4 ECR repositories).
-2. `scripts/tf/tf.sh apply 17`. Keep this cluster until the end of Day 20.
-3. `EKS_CH=17 scripts/aws/eks-stack.sh images`, `EKS_CH=17 scripts/aws/eks-stack.sh up`,
+2. `scripts/tf/tf.sh apply 17`. Keep this cluster until the end of Day 20 (about 4.4 USD per 24 hours).
+3. `scripts/mm/cluster-up.sh` (its docker builds the images), then `EKS_CH=17 scripts/aws/eks-stack.sh images`, `EKS_CH=17 scripts/aws/eks-stack.sh up`,
    `EKS_CH=17 scripts/aws/eks-stack.sh probe c1`.
 4. `MM_TARGET=eks EKS_CH=17 CHAPTER=7 scripts/mm/load-ramp.sh 10 100`.
 

@@ -255,10 +255,16 @@ try:
     code, out, calls, tfc = run(TFSH + ["apply", "19"], fx, {"TRAINEE": T}, {"terraform": FAKE_TF})
     check("tf.sh apply 19 without chapter 17: refused before terraform apply",
           code == 1 and "needs the chapter-17 cluster" in out and not any(c.startswith("apply") for c in tfc), out)
+    os.remove(os.path.join(sd, "c17.tfstate")) if os.path.exists(os.path.join(sd, "c17.tfstate")) else None
+    code, out, calls, tfc = run(TFSH + ["apply", "16"], {**fx, "eks__update-kubeconfig": {}}, {"TRAINEE": T}, {"terraform": FAKE_TF})
+    check("tf.sh apply 16: kubectl comes from .tools/bin, or its absence is reported before terraform apply",
+          "command not found" not in out and (any(c.startswith("apply") for c in tfc)
+                                              == os.access(os.path.join(REPO, ".tools/bin/kubectl"), os.X_OK)), out + str(tfc))
     code, out, calls, tfc = run(TFSH + ["plan", "20"], fx, {"TRAINEE": T}, {"terraform": FAKE_TF})
     check("tf.sh: chapter 20 is not a Terraform root (exit 2, no terraform call)", code == 2 and not tfc, out)
 finally:
     shutil.rmtree(sd, ignore_errors=True)
+    shutil.rmtree(os.path.join(REPO, ".tools/run", f"aws-{T}"), ignore_errors=True)
     shutil.rmtree(os.path.join(REPO, ".tools/tf", T), ignore_errors=True)
 
 
