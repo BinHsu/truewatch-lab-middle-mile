@@ -4,6 +4,7 @@
 # current-context back afterwards, so other projects' kubectl keeps pointing where it did.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
+source "$ROOT/scripts/arch.sh"; need_arm64 "the local cluster of chapters 6-10"
 "$ROOT/scripts/mm/fetch-kubectl.sh"
 prev=$(kubectl config current-context 2>/dev/null || true)
 if colima status -p "$PROFILE" >/dev/null 2>&1; then

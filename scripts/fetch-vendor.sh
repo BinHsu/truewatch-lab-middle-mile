@@ -7,6 +7,7 @@
 # Read each vendor's licence and terms before you use their software; this script only fetches and verifies.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/arch.sh; need_arm64 "scripts/fetch-vendor.sh (chapters 6-20)"
 command -v curl >/dev/null || { echo "curl is required"; exit 1; }
 if command -v sha256sum >/dev/null; then SHA="sha256sum"; else SHA="shasum -a 256"; fi
 

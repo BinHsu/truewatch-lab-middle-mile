@@ -20,6 +20,7 @@ CLUSTER="tw-mile-$TRAINEE-c$EKS_CH"   # EKS_CH from scripts/mm/lib.sh: 12 (week 
 mkdir -p "$AWS_RUN"; chmod 0700 "$AWS_RUN"
 
 images() {
+  source "$ROOT/scripts/arch.sh"; need_arm64 "building the lab images (chapters 12-15 and 17-20)"
   local acct reg dcfg arch B
   command -v docker >/dev/null || { echo "FAIL docker CLI not found"; exit 1; }
   docker info >/dev/null 2>&1 || { echo "FAIL docker daemon of profile $PROFILE not reachable at $DOCKER_HOST: run scripts/mm/cluster-up.sh"; exit 1; }

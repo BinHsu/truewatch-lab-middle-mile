@@ -100,6 +100,9 @@ ensure_addon() {  # name [pod-identity-association]
 
 up() {
   local vpc subnets out
+  # before anything is paid for: chapter 12 needs images that only an arm64 computer builds, every chapter needs kubectl
+  if [ "$CH" = 12 ]; then source "$ROOT/scripts/arch.sh"; need_arm64 "chapter 12"; fi
+  command -v "$KUBECTL" >/dev/null || die "kubectl not found: run scripts/mm/fetch-kubectl.sh"
   vpc=$(a ec2 describe-vpcs --filters Name=is-default,Values=true --output text --query 'Vpcs[0].VpcId')
   [ -n "$vpc" ] && [ "$vpc" != None ] || die "no default VPC in $AWS_REGION; this chapter does not create one"
   # default subnets with public IPv4 on launch, in zones that offer the node type; use1-az3 cannot host EKS

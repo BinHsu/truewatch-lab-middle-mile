@@ -6,6 +6,7 @@
 # teardown.sh and verify-empty.sh. --with-truewatch adds the TrueWatch destination from .env (chapter 7 on).
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
+source "$ROOT/scripts/arch.sh"; need_arm64 "chapters 6-10"
 N="${1:-}"; case "$N" in 6|7|8|9|10) ;; *) echo "FAIL usage: chapter.sh 6|7|8|9|10 [--with-truewatch]"; exit 2 ;; esac
 TW="${2:-}"
 need_cluster

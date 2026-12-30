@@ -4,6 +4,7 @@
 # --with-truewatch also adds the TrueWatch destination from .env (DATAWAY_URL, DATAWAY_TOKEN); not run by default.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
+source "$ROOT/scripts/arch.sh"; need_arm64 "the stack of chapters 6-10"
 need_cluster
 [ -x "$ROOT/vendor/flowports/collectway" ] && [ -x "$ROOT/vendor/netflowscout/bin/netflowscout" ] && [ -f "$ROOT/app/java/lib/beacon-javaagent-1.3.4.jar" ] \
   || { echo "FAIL vendor pieces missing: run scripts/fetch-vendor.sh"; exit 1; }

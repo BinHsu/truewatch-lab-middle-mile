@@ -89,6 +89,7 @@ apply() {
   chdir_ch "$CH"; need_tf
   if [ "$CH" = 18 ]; then tw_env; else need_aws; fi
   case "$CH" in 16|17) command -v "${KUBECTL:-kubectl}" >/dev/null || die "kubectl not found: run scripts/mm/fetch-kubectl.sh" ;; esac
+  [ "$CH" != 17 ] || { source "$ROOT/scripts/arch.sh"; need_arm64 "chapter 17"; }
   [ "$CH" != 19 ] || [ "$(count_state 17)" -gt 0 ] || die "chapter 19 needs the chapter-17 cluster: scripts/tf/tf.sh apply 17"
   [ "$CH" != 16 ] || [ "$(count_state 17)" = 0 ] || die "chapter 17 is still applied; one cluster at a time"
   if [ "${TF_YES:-}" = 1 ]; then   # no question asked, so only the plan that was made (and read) before; terraform refuses a stale one

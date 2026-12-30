@@ -3,6 +3,7 @@
 # pinned here. Version matches the k3s that k8s/colima-mm-local.sh starts (v1.35.0+k3s1). No brew, nothing global.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+source scripts/arch.sh; need_arm64 "scripts/mm/fetch-kubectl.sh (chapters 6-20)"
 VER=v1.35.0
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64)  OS=darwin ARCH=arm64 WANT=cf699c56340dc775230fde4ef84237d27563ea6ef52164c7d078072b586c3918 ;;

@@ -64,15 +64,13 @@ does not cover: [docs/middle-mile-plan.md](docs/middle-mile-plan.md). Chapters 1
 and tested offline (`python3 scripts/tf/test/selftest.py`), not yet run against AWS.
 
 **What you need for chapters 6-10**: the machine, Docker and tools in [What you need](#what-you-need) below, plus
-[colima](https://github.com/abiosoft/colima) able to run a k3s profile (4 CPU, 8 GiB, 40 GiB disk). kubectl comes
+[colima](https://github.com/abiosoft/colima) for the local k3s cluster. kubectl comes
 pinned by SHA-256 from `scripts/mm/fetch-kubectl.sh`. A TrueWatch workspace is optional in chapters 6-10 (Kafka is the
 destination by default) and needed again in chapters 13 and 18; a [Free Plan](https://docs.truewatch.com/plans/trail/)
 workspace is enough (it keeps data for 7 days).
 
-- **Processor**: chapters 6-20 need an arm64 machine (Apple silicon, or arm64 Linux). The third-party binaries, kubectl
-  and the images are pinned for arm64; `scripts/mm/fetch-kubectl.sh` stops on an Intel or AMD machine
-  ([gap list](docs/gap-list.md) row 6). Chapters 1-5 do not have this limit.
-- **Memory**: the k3s VM takes 8 GiB, so 16 GiB in the laptop.
+- The scripts of chapters 6-10, 12-15 and 17-20 run on arm64 only ([gap list](docs/gap-list.md) row 6). On another computer
+  they say so in one line at the start and stop. Chapters 1-5 do not have this limit.
 - **A network that inspects TLS** (many company laptops): the VM does not know your organisation's root CA, and image
   pulls fail with a certificate error. Save that CA as a PEM file and start with
   `MM_EXTRA_CA_PEM=<file> scripts/mm/cluster-up.sh`; it is trusted inside this VM only.
@@ -109,12 +107,12 @@ The compose version below is the same story in one go; it is where the counts in
 
 | | |
 |---|---|
-| Machine | linux/arm64 containers. Measured on Apple silicon with colima (VM: 4 CPU, 8 GiB, 30 GiB disk). amd64 was **not tested**: the download hashes and the Python lock below are arm64. |
 | Docker | Docker Engine with Compose v2.24 or later (`env_file` with `required: false`). |
 | colima | If `colima start` refuses because `kubectl` is missing (a profile with Kubernetes enabled), install `kubectl`, use a profile without Kubernetes, or start the VM directly with `LIMA_HOME=$HOME/.colima/_lima limactl start colima-<profile>` (what we did; without `LIMA_HOME`, `limactl` does not see colima's VMs) and `export DOCKER_HOST=unix://$HOME/.colima/<profile>/docker.sock` in every shell you use: the scripts call `docker compose` too. Stop it afterwards with `LIMA_HOME=$HOME/.colima/_lima limactl stop colima-<profile>`. The compose version does not use Kubernetes; chapters 6-10 do (`scripts/mm/cluster-up.sh`). |
 | Tools on the host | `curl`, `python3` (3.9+), `sha256sum` or `shasum`. |
 | TrueWatch | A workspace you may write test data to. Console: **Integrations > FlowPorts** shows the DataWay address and the workspace token. A full run writes a few thousand rows. |
-| Disk | About 5 GB of images (the DataKit image alone is 2.6 GB on arm64). |
+
+The scripts run linux/arm64 containers; amd64 was not tested (the download hashes and the Python lock are arm64).
 
 ## Versions
 
