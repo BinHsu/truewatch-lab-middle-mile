@@ -18,7 +18,9 @@ Chapter 18 (week 4). Plan: [middle-mile-plan.md](../middle-mile-plan.md). Fill t
    No API key that the Open API accepts (possible on the Free Plan)? Create the same monitor by hand in the console: title
    `[tw-mile-<you>-c18] Beacon finding arrived`, query `` E::re(`.*`):(count(`*`)) { df_source = 'beacon_security' } ``,
    every minute over the last 5 minutes, critical when `>= 1`; read `terraform/ch18/main.tf` next to it, skip `init 18` to
-   `destroy 18`, and delete the monitor by hand on Day 20.
+   `destroy 18`, and delete the monitor by hand on Day 20. Not yet proven on the Free Plan. If the free account or
+   something on it does not work, ask us: open an [issue](https://github.com/BinHsu/truewatch-lab-flowports/issues) or tell
+   your TrueWatch contact what you tried and what you saw (never a key or token).
 3. Probe once more (`probe c3`) and find the monitor's event in the console (title
    `[tw-mile-<you>-c18] Beacon finding arrived`).
 4. `TW_TF_ENV_FILE=<that file> scripts/tf/tf.sh destroy 18` before the end of Day 20.

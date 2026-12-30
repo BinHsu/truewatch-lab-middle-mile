@@ -270,6 +270,13 @@ try:
               code == 0 and "destroy -input=false -auto-approve" in tfc and "state c17 is empty" in out
               and (not c18 or "WARN chapter 18" in out), out + str(tfc))
     json.dump(STATE_FULL, open(os.path.join(sd, "c17.tfstate"), "w"))
+    code, out, calls, tfc = run(TFSH + ["apply", "19"], fx, {"TRAINEE": T, "TF_YES": "1"}, {"terraform": FAKE_TF})
+    check("tf.sh apply 19 with TF_YES=1 and no saved plan: refused, terraform apply never called",
+          code == 1 and "saved plan only" in out and not any(c.startswith("apply") for c in tfc), out + str(tfc))
+    open(os.path.join(sd, "c19.tfplan"), "w").close()
+    code, out, calls, tfc = run(TFSH + ["apply", "19"], fx, {"TRAINEE": T, "TF_YES": "1"}, {"terraform": FAKE_TF})
+    check("tf.sh apply 19 with TF_YES=1: applies exactly the saved plan, once",
+          code == 0 and f"apply -input=false {sd}/c19.tfplan" in tfc and not os.path.exists(os.path.join(sd, "c19.tfplan")), out + str(tfc))
     code, out, calls, tfc = run(TFSH + ["destroy", "17"], fx, clear, {"terraform": FAKE_TF})
     check("tf.sh without TF_YES=1: terraform asks for yes", "destroy -input=true" in tfc, str(tfc))
     code, out, calls, tfc = run(TFSH + ["init", "17"], fx, {"TRAINEE": T}, {"terraform": FAKE_TF})

@@ -23,7 +23,8 @@ TF="${TERRAFORM:-terraform}"
 TF_PIN="${TF_PIN:-1.15}"                      # the chapters say required_version ~> 1.15
 PURPOSE="truewatch-lab-middle-mile"; TW_POC="mile-week4"
 CMD="${1:-}"; CH="${2:-}"
-# apply and destroy show the plan and ask for yes; TF_YES=1 answers it (for a run without a terminal: read `plan` first)
+# apply and destroy show the plan and ask for yes. TF_YES=1 (a run without a terminal): apply takes the plan saved by
+# `plan`, destroy does not ask
 ASK=(-input=true); [ "${TF_YES:-}" != 1 ] || ASK=(-input=false -auto-approve)
 die() { echo "FAIL $*"; exit 1; }
 t0=$(date +%s); step() { echo "INFO [$(( $(date +%s) - t0 )) s] $*"; }
@@ -80,7 +81,7 @@ init() {
 plan() {
   chdir_ch "$CH"; need_tf
   if [ "$CH" = 18 ]; then tw_env; else need_aws; fi
-  local rc=0; tf plan -input=false -detailed-exitcode || rc=$?
+  local rc=0; rm -f "$STATE_DIR/c$CH.tfplan"; tf plan -input=false -detailed-exitcode -out="$STATE_DIR/c$CH.tfplan" || rc=$?
   case "$rc" in 0) echo "RESULT PASS plan c$CH: no changes" ;; 2) echo "RESULT CHANGES plan c$CH (exit 2)"; exit 2 ;;
     *) echo "RESULT FAIL plan c$CH"; exit 1 ;; esac
 }
@@ -90,7 +91,10 @@ apply() {
   case "$CH" in 16|17) command -v "${KUBECTL:-kubectl}" >/dev/null || die "kubectl not found: run scripts/mm/fetch-kubectl.sh" ;; esac
   [ "$CH" != 19 ] || [ "$(count_state 17)" -gt 0 ] || die "chapter 19 needs the chapter-17 cluster: scripts/tf/tf.sh apply 17"
   [ "$CH" != 16 ] || [ "$(count_state 17)" = 0 ] || die "chapter 17 is still applied; one cluster at a time"
-  tf apply "${ASK[@]}"
+  if [ "${TF_YES:-}" = 1 ]; then   # no question asked, so only the plan that was made (and read) before; terraform refuses a stale one
+    [ -f "$STATE_DIR/c$CH.tfplan" ] || die "TF_YES=1 applies a saved plan only: run scripts/tf/tf.sh plan $CH and read it first"
+    tf apply -input=false "$STATE_DIR/c$CH.tfplan"; rm -f "$STATE_DIR/c$CH.tfplan"
+  else tf apply -input=true; fi
   step "apply c$CH finished"
   case "$CH" in 16|17) kubeconfig "$CH"; KUBECONFIG="$KCFG" "${KUBECTL:-kubectl}" get nodes -o wide ;; esac
 }
