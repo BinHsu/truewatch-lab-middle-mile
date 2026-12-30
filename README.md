@@ -66,7 +66,8 @@ and tested offline (`python3 scripts/tf/test/selftest.py`), not yet run against 
 **What you need for chapters 6-10**: the machine, Docker and tools in [What you need](#what-you-need) below, plus
 [colima](https://github.com/abiosoft/colima) able to run a k3s profile (4 CPU, 8 GiB, 40 GiB disk). kubectl comes
 pinned by SHA-256 from `scripts/mm/fetch-kubectl.sh`. A TrueWatch workspace is optional in chapters 6-10 (Kafka is the
-destination by default) and needed again in chapter 13.
+destination by default) and needed again in chapters 13 and 18; a [Free Plan](https://docs.truewatch.com/plans/trail/)
+workspace is enough (it keeps data for 7 days).
 
 - **Processor**: chapters 6-20 need an arm64 machine (Apple silicon, or arm64 Linux). The third-party binaries, kubectl
   and the images are pinned for arm64; `scripts/mm/fetch-kubectl.sh` stops on an Intel or AMD machine

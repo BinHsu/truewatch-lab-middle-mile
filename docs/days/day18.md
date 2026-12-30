@@ -15,6 +15,10 @@ Chapter 18 (week 4). Plan: [middle-mile-plan.md](../middle-mile-plan.md). Fill t
 2. Monitor as code: put `TRUEWATCH_ACCESS_TOKEN=<API key secret>` and
    `TF_VAR_truewatch_end_point=https://<site>-openapi.truewatch.com` in a second file outside the repository, then
    `TW_TF_ENV_FILE=<that file> scripts/tf/tf.sh init 18`, `plan 18`, `apply 18`.
+   No API key that the Open API accepts (possible on the Free Plan)? Create the same monitor by hand in the console: title
+   `[tw-mile-<you>-c18] Beacon finding arrived`, query `` E::re(`.*`):(count(`*`)) { df_source = 'beacon_security' } ``,
+   every minute over the last 5 minutes, critical when `>= 1`; read `terraform/ch18/main.tf` next to it, skip `init 18` to
+   `destroy 18`, and delete the monitor by hand on Day 20.
 3. Probe once more (`probe c3`) and find the monitor's event in the console (title
    `[tw-mile-<you>-c18] Beacon finding arrived`).
 4. `TW_TF_ENV_FILE=<that file> scripts/tf/tf.sh destroy 18` before the end of Day 20.

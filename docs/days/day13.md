@@ -9,7 +9,7 @@ places and join them with DQL.
 
 **Steps** (on the Day 12 cluster):
 
-1. Have a workspace you may write test data to, and an env file outside this repository with `DATAWAY_URL` and the
+1. Have a workspace you may write test data to (Free Plan is enough: only the DataWay token is needed), and an env file outside this repository with `DATAWAY_URL` and the
    workspace's DataWay token. The token goes under `DATAWAY_TOKEN`, or set `TW_TOKEN_VAR` to the name your file uses.
    The value only reaches the FlowPorts admin API through the port-forward. It is never printed, and it is not kept
    as a Kubernetes Secret.
