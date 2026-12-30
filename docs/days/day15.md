@@ -12,7 +12,8 @@ it gone.
 1. `scripts/aws/eks-stack.sh ramp 10 100 1000`. First it prints the cluster's cost per hour from list prices
    (`scripts/aws/cost.py`). Then each step prints:
    - the week-2 reconciliation: sent = FlowPorts sent = Kafka records of the step;
-   - `LATENCY step ...`: p50, p95 and max of Kafka CreateTime minus the generator's `rt`;
+   - `LATENCY step ...`: p50, p95 and max of the time the broker stored the record (`LogAppendTime`) minus the
+     generator's `rt`, so generator -> FlowPorts -> broker;
    - `COST step ...`: the seconds the step took, times that cost per hour.
 2. `CHAPTER=12 scripts/aws/eks-updown.sh down`. In order, it deletes:
    - what lives inside the cluster: the namespace (so the CSI driver deletes the Kafka volume) and the StorageClass;
@@ -37,10 +38,11 @@ charges, which are usage-priced and not in the per-hour figure; multi-AZ Kafka.
   0.0046).
 - `ramp 10 100 1000`: `100 = 100 = 100`, `1000 = 1000 = 1000`, `10000 = 10000 = 10000`, `RESULT PASS`. COST lines:
   71 s 0.00359 USD, 67 s 0.00338 USD, 68 s 0.00343 USD.
-- **The LATENCY lines printed `p50 0 ms p95 0 ms max 0 ms` for every step, and they measure nothing.** FlowPorts sets
-  each Kafka record's CreateTime to the row time, which the pipeline takes from the CEF `rt`. One record read back:
-  CreateTime `...883531`, row timestamp `...883531000000` ns. Latency needs a clock the pipeline does not copy, for
-  example a topic with `message.timestamp.type=LogAppendTime`. That fix is open.
+- **The LATENCY lines of that run printed `p50 0 ms p95 0 ms max 0 ms` for every step, and they measured nothing.**
+  FlowPorts sets each Kafka record's CreateTime to the row time, which the pipeline takes from the CEF `rt`. One record
+  read back: CreateTime `...883531`, row timestamp `...883531000000` ns. Latency needs a clock the pipeline does not
+  copy, so on EKS the topic now uses `message.timestamp.type=LogAppendTime` (the broker's clock), and
+  `scripts/mm/latency.py` refuses records that carry CreateTime instead of printing 0.
 - `CHAPTER=12 eks-updown.sh down`: 681 s (namespace and volume, flow logs, log group, role, node group 564 s, cluster
   628 s, 4 ECR repositories, launch template, 3 roles). `verify-empty.sh`: `RESULT PASS`, 20 type lines.
 - The cluster ran about 1 h 30 min, which is about 0.27 USD at list prices. That was inferred, not read from billing.

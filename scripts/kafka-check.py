@@ -17,7 +17,7 @@ a = ap.parse_args()
 
 recs = []
 for line in open(a.dump, encoding="utf-8"):
-    m = re.match(r"CreateTime:(\d+)\tOffset:(\d+)\t(.*)$", line.rstrip("\n"))
+    m = re.match(r"(?:CreateTime|LogAppendTime):(\d+)\tOffset:(\d+)\t(.*)$", line.rstrip("\n"))
     if m:
         recs.append((int(m[2]), int(m[1]), m[3]))
 if not recs:

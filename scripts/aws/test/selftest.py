@@ -12,6 +12,7 @@ credentials stop check-clean, check-credentials compares the account, and every 
 import copy
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -564,7 +565,7 @@ try:
     with open(dump, "w") as f:
         for off, (tid, ip, port) in enumerate([("5eedc1aa", "10.0.1.5", "40001"), ("5eedc1bb", "10.0.1.5", "40002"),
                                                ("deadbeef", "10.0.1.9", "40009")]):
-            f.write(f"CreateTime:1\tOffset:{off}\t" + json.dumps({"measurement": "netflowscout", "tags": {
+            f.write(f"{'LogAppendTime' if off % 2 else 'CreateTime'}:1\tOffset:{off}\t" + json.dumps({"measurement": "netflowscout", "tags": {
                 "nfs_event": "http_request", "trace_id": tid, "client_ip": ip, "client_port": port}}) + "\n")
     ev = os.path.join(d, "ev.json")
     rec = lambda s, sp, dp="8080", proto="6": {"message": f"2 {ACCT} eni-2 {s} 10.0.2.7 {sp} {dp} {proto} 5 600 1 61 ACCEPT OK"}
@@ -581,12 +582,14 @@ try:
     check("flowlog-join: no probe request of that marker is a failure, not a pass", code == 1 and "0/0" in out, out)
 finally:
     shutil.rmtree(d)
-lines = ('CreateTime:1700000000150\t{"timestamp":1700000000000000000,"tags":{"cef_probe_run":"ramp-s1-x-000001"}}\n'
-         'CreateTime:1700000000400\t{"timestamp":1700000000100000000,"tags":{"cef_probe_run":"ramp-s1-x-000002"}}\n'
-         'CreateTime:9\t{"timestamp":0,"tags":{"cef_probe_run":"ramp-s2-x-000001"}}\n')
+lines = ('LogAppendTime:1700000000150\t{"timestamp":1700000000000000000,"tags":{"cef_probe_run":"ramp-s1-x-000001"}}\n'
+         'LogAppendTime:1700000000400\t{"timestamp":1700000000100000000,"tags":{"cef_probe_run":"ramp-s1-x-000002"}}\n'
+         'LogAppendTime:9\t{"timestamp":0,"tags":{"cef_probe_run":"ramp-s2-x-000001"}}\n')
 code, out = py("scripts/mm/latency.py", ["ramp-s1-x-"], lines)
-check("latency: CreateTime - rt per record of the step only (150 and 300 ms)", code == 0 and out.strip() ==
+check("latency: LogAppendTime - rt per record of the step only (150 and 300 ms)", code == 0 and out.strip() ==
       "p50 150 ms p95 300 ms max 300 ms n 2", out)
+code, out = py("scripts/mm/latency.py", ["ramp-s1-x-"], lines.replace("LogAppendTime", "CreateTime"))
+check("latency: CreateTime (a copy of rt, real run 2026-12-04: always 0 ms) is refused", code == 1 and "p50" not in out, out)
 code, out = py("scripts/mm/latency.py", ["ramp-s9-"], lines)
 check("latency: no record of the step is a failure", code == 1, out)
 job = open(os.path.join(REPO, "k8s/jobs/probe.yaml")).read().replace("@TRAINEE@", "t01").replace("@MARKER@", "c1")
@@ -625,10 +628,17 @@ if os.access(kubectl, os.X_OK):
                            env={**os.environ, "TRAINEE": t, "MM_TARGET": "eks"}, timeout=60)
         check("eks overlay render without a registry file: refused", r.returncode != 0 and "no registry" in r.stdout + r.stderr,
               r.stdout + r.stderr)
+        code, out = py("scripts/aws/test/stack_check.py", [])
+        check("eks overlay: all pods fit on one t4g.medium by memory request; topic uses LogAppendTime; app is replaced", code == 0, out)
+        with open(os.path.join(rd, "old.yaml"), "w") as f:  # the state of 2026-12-04: limits only, default topic
+            f.write(re.sub(r"^ +requests:\n +memory: .*\n", "", y, flags=re.M)
+                    .replace("message.timestamp.type=LogAppendTime", "x=y").replace("type: Recreate", "type: RollingUpdate"))
+        code, out = py("scripts/aws/test/stack_check.py", [os.path.join(rd, "old.yaml")])
+        check("eks overlay: stack_check fails on limits only, the default topic and a rolling app", code == 1 and out.count("FAIL ") == 4, out)
     finally:
         shutil.rmtree(rd, ignore_errors=True)
 else:
-    print("SKIP eks overlay render: .tools/bin/kubectl missing (scripts/mm/fetch-kubectl.sh); 4 checks not run")
+    print("SKIP eks overlay render: .tools/bin/kubectl missing (scripts/mm/fetch-kubectl.sh); 6 checks not run")
 
 ops = sorted({" ".join(c.split()[:2]) for c in all_calls})
 writes = [o for o in ops if o != "--version" and not o.split()[-1].startswith(("describe-", "list-", "get-", "head-"))]

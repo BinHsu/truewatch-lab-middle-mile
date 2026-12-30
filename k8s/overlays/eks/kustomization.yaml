@@ -7,6 +7,14 @@
 #     so no account id is written into this repository.
 #   - node architecture: every pod asks for arm64 nodes (Graviton): the vendor binaries are pinned for arm64 only
 #     (docs/gap-list.md row 6).
+#   - memory requests: the components set only limits, and Kubernetes then takes the limit as the request. On
+#     2 x t4g.medium (3.2 GiB allocatable each) that left DataKit Pending with "Insufficient memory" (real run
+#     2026-12-04). With these requests every pod fits even when all of them land on one node; the limits stay.
+#     scripts/aws/test/stack_check.py does the sum.
+#   - the app is replaced, not rolled (strategy Recreate): a changed image never needs room for a second app pod.
+#   - topic lab-events with message.timestamp.type=LogAppendTime: the broker stamps each record with its own clock.
+#     FlowPorts copies the row time (the CEF rt) into CreateTime, so with CreateTime the latency of chapter 15 was
+#     always 0 ms (real run 2026-12-04).
 # Written for trainee t01; scripts/mm/lib.sh (MM_TARGET=eks) substitutes TRAINEE as for the week-2 overlays.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -54,3 +62,37 @@ patches:
       - op: add
         path: /spec/template/spec/nodeSelector
         value: {kubernetes.io/arch: arm64}
+  - target: {kind: StatefulSet, name: kafka}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/resources/requests
+        value: {memory: 768Mi}
+  - target: {kind: Deployment, name: flowports}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/resources/requests
+        value: {memory: 512Mi}
+  - target: {kind: Deployment, name: app}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/resources/requests
+        value: {memory: 512Mi}
+      - op: add
+        path: /spec/template/spec/containers/1/resources/requests
+        value: {memory: 128Mi}
+      - op: add
+        path: /spec/strategy
+        value: {type: Recreate}
+  - target: {kind: DaemonSet, name: datakit}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/resources/requests
+        value: {memory: 256Mi}
+  - target: {kind: Job, name: kafka-init}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/command/-
+        value: "--config"
+      - op: add
+        path: /spec/template/spec/containers/0/command/-
+        value: message.timestamp.type=LogAppendTime

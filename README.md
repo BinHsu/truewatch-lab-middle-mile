@@ -47,11 +47,11 @@ line `RESULT PASS <check>` or `RESULT FAIL <check> (<n> failing checks)`: **chec
 | 8 | Local Kubernetes | The app, Beacon, and DataKit as a DaemonSet | `scripts/mm/chapter.sh 8`, `k8s/chapters/ch08` | [day08](docs/days/day08.md) |
 | 9 | Local Kubernetes | NetFlowScout on the wire, three views joined | `scripts/mm/chapter.sh 9`, `k8s/chapters/ch09` | [day09](docs/days/day09.md) |
 | 10 | Local Kubernetes | Load ramp and a broken broker | `scripts/mm/chapter.sh 10`, then `scripts/mm/broker-drill.sh` | [day10](docs/days/day10.md) |
-| 11 | AWS (your account) | An empty EKS cluster, up and down | planned ([gap list](docs/gap-list.md)) | [day11](docs/days/day11.md) |
-| 12 | AWS | The week-2 stack on EKS | planned | [day12](docs/days/day12.md) |
-| 13 | AWS | TrueWatch as the second destination | planned | [day13](docs/days/day13.md) |
-| 14 | AWS | AWS-native perimeter sources (optional) | planned | [day14](docs/days/day14.md) |
-| 15 | AWS | Load, cost, latency; then leave nothing behind | planned | [day15](docs/days/day15.md) |
+| 11 | AWS (your account) | An empty EKS cluster, up and down | `scripts/aws/eks-updown.sh up` / `down` | [day11](docs/days/day11.md) |
+| 12 | AWS | The week-2 stack on EKS | `CHAPTER=12 scripts/aws/eks-updown.sh up`, then `scripts/aws/eks-stack.sh` | [day12](docs/days/day12.md) |
+| 13 | AWS | TrueWatch as the second destination | `scripts/aws/eks-stack.sh up --with-truewatch` | [day13](docs/days/day13.md) |
+| 14 | AWS | AWS-native perimeter sources (optional) | `scripts/aws/c14-flowlogs.sh` | [day14](docs/days/day14.md) |
+| 15 | AWS | Load, cost, latency; then leave nothing behind | `scripts/aws/eks-stack.sh ramp`, then `CHAPTER=12 scripts/aws/eks-updown.sh down` | [day15](docs/days/day15.md) |
 
 Chapters 1-5 live in the first-mile lab, which has its own copies of the checks (`scripts/check/` in
 [v0.4.0](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.0)); its course table links back here. The full plan, with goals, expected output and what each chapter

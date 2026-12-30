@@ -291,7 +291,7 @@ Rules for every AWS day:
 
 - **Goal**: load-ramp on EKS with cost and latency per step, then teardown and verify-empty observed by us.
 - **Trainee steps**: `scripts/aws/eks-stack.sh ramp 10 100 1000` (per step: sent, FlowPorts sent, Kafka records,
-  a `LATENCY` line = Kafka CreateTime minus the generator's `rt`, a `COST` line = step seconds x list-price cost per
+  a `LATENCY` line = Kafka LogAppendTime minus the generator's `rt`, a `COST` line = step seconds x list-price cost per
   hour from `scripts/aws/cost.py`); `CHAPTER=12 scripts/aws/eks-updown.sh down`; verify-empty; write the day page.
 - **Checks**: load-ramp per step `sent = Kafka offset` plus a cost and latency line; verify-empty `RESULT PASS`;
   our read-only observation the next morning finds nothing tagged `Owner=<you>`.

@@ -29,7 +29,7 @@ def g(j, k):
 
 wire = {}
 for line in open(a.dump, encoding="utf-8"):
-    m = re.match(r"CreateTime:(\d+)\tOffset:(\d+)\t(.*)$", line.rstrip("\n"))
+    m = re.match(r"(?:CreateTime|LogAppendTime):(\d+)\tOffset:(\d+)\t(.*)$", line.rstrip("\n"))
     if not m:
         continue
     j = json.loads(m[3])

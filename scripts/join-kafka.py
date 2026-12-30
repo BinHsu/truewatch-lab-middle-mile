@@ -21,7 +21,7 @@ a = ap.parse_args()
 
 R = []
 for line in open(a.dump, encoding="utf-8"):
-    m = re.match(r"CreateTime:(\d+)\tOffset:(\d+)\t(.*)$", line.rstrip("\n"))
+    m = re.match(r"(?:CreateTime|LogAppendTime):(\d+)\tOffset:(\d+)\t(.*)$", line.rstrip("\n"))
     if m:
         R.append((int(m[2]), json.loads(m[3])))
 

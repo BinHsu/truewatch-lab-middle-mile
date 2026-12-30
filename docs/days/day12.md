@@ -22,7 +22,8 @@ EKS cluster you build with the aws CLI, and the Day 9 three-way join repeated th
 
 What `k8s/overlays/eks` changes against `k8s/overlays/local`: Kafka's claim uses the StorageClass `mm-<you>-gp3`
 (EBS CSI driver; every volume tagged `Owner`, `Purpose`, `tw-poc` and `Name=tw-mile-<you>-c12-kafka`); images come
-from ECR with `imagePullPolicy: IfNotPresent`; every pod asks for an arm64 node.
+from ECR with `imagePullPolicy: IfNotPresent`; every pod asks for an arm64 node and sets a memory request below its
+limit; the topic `lab-events` uses `message.timestamp.type=LogAppendTime` (Day 15 needs it).
 
 **Checks**:
 
@@ -47,9 +48,11 @@ What the reference run printed, so you can compare yours:
   `Name=tw-mile-<you>-c12-kafka`.
 - `probe c1`: `PASS join 3/3`. Load ramp: `PASS step ...: 100 = 100 = 100` and `1000 = 1000 = 1000`.
 
-Known problem: on 2 x t4g.medium the DataKit pod on the node that runs Kafka and FlowPorts can stay `Pending` with
-`1 Insufficient memory`, because each component sets only a memory limit (so its request is the same 1 GiB). In the
-reference run it was unblocked by giving the DataKit container a 256Mi memory request. A fix in `k8s/` is open.
+What went wrong in that run, and the fix: the DataKit pod on the node that runs Kafka and FlowPorts stayed `Pending`
+with `1 Insufficient memory`. Each component set only a memory limit, and Kubernetes then uses the limit as the
+request, so every pod asked for 1 GiB on nodes that offer 3.2 GiB. The reference run was unblocked by hand with a 256Mi
+request for DataKit. `k8s/overlays/eks` now sets a memory request for every container, small enough that all pods fit
+even on one node; `python3 scripts/aws/test/stack_check.py` does the sum offline.
 
 ## What I learned today
 

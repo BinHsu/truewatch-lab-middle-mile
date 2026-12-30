@@ -59,7 +59,7 @@ ramp_cef() {  # chapters 7 and 10: CEF lines to the FlowPorts socket flow, many 
             --partition 0 --offset "$e0" --max-messages "$d" --timeout-ms 20000 --formatter-property print.timestamp=true 2>/dev/null \
             | python3 "$ROOT/scripts/mm/latency.py" "$run-") || fail "step $s: no latency ($lat)"
       el=$(( $(date +%s) - t_step ))
-      echo "LATENCY step $s: $lat (generator rt -> Kafka CreateTime)"
+      echo "LATENCY step $s: $lat (generator rt -> Kafka LogAppendTime)"
       echo "COST step $s: $el s x ${COST_PER_HOUR:-?} USD/h = $(python3 -c "import sys;print(f'{int(sys.argv[1])*float(sys.argv[2])/3600:.5f}')" "$el" "${COST_PER_HOUR:-0}") USD (list prices, not billing)"
     fi
   done
