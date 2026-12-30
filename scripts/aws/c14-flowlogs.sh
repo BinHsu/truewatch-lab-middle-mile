@@ -79,7 +79,8 @@ join() {
 
 down() {
   local out ids p
-  ids=$( (a ec2 describe-flow-logs --filter "Name=tag:Owner,Values=$TRAINEE" --output text \
+  # by all three tags, not by Owner alone: the flow logs of chapter 19 (tw-poc=mile-week4) belong to the same trainee
+  ids=$( (a ec2 describe-flow-logs --filter "Name=tag:Owner,Values=$TRAINEE" "Name=tag:Purpose,Values=$PURPOSE" "Name=tag:tw-poc,Values=$TW_POC" --output text \
             --query "FlowLogs[?Tags[?Key=='Owner'&&Value=='$TRAINEE']].FlowLogId";
           a ec2 describe-flow-logs --filter "Name=log-group-name,Values=$LG" --output text --query 'FlowLogs[].FlowLogId') \
         | tr '\t' '\n' | grep -v '^None$' | grep . | sort -u || true)

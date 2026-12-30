@@ -479,8 +479,9 @@ want = (["eks delete-nodegroup", "eks delete-cluster", "ec2 delete-volume"] + ["
 check("updown down CHAPTER=12: node group, cluster, leftover volume, ECR x4, launch template, roles x3",
       code == 0 and ops_w == want, "\n".join(ops_w) + "\n" + out)
 dv = [c for c in calls if "describe-volumes" in c]
-check("updown down CHAPTER=12: leftover volumes are chosen by Owner AND Purpose tags and status available only",
+check("updown down CHAPTER=12: leftover volumes are chosen by Owner, Purpose AND tw-poc=mile-week3 (never a week-4 volume), available only",
       dv and all(f"Name=tag:Owner,Values=t01" in c and "Name=tag:Purpose,Values=truewatch-lab-middle-mile" in c
+                 and "Name=tag:tw-poc,Values=mile-week3" in c
                  and "Name=status,Values=available" in c for c in dv), "\n".join(dv))
 check("updown down CHAPTER=12: ECR repositories deleted with --force (images included), only course names",
       all("--force" in " ".join(x) and x[x.index("--repository-name") + 1].startswith(C12) for x in w
@@ -545,6 +546,9 @@ check("c14 down: flow logs (by tag and by log group, once each), log group, inli
       code == 0 and ops_w == ["ec2 delete-flow-logs", "logs delete-log-group", "iam delete-role-policy", "iam delete-role"]
       and w[0][w[0].index("--flow-log-ids") + 1:w[0].index("--flow-log-ids") + 3] == ["fl-1", "fl-2"],
       "\n".join(" ".join(x) for x in w) + "\n" + out)
+df = [c for c in calls if "describe-flow-logs" in c and "tag:Owner" in c]
+check("c14 down: flow logs are chosen by Owner, Purpose AND tw-poc=mile-week3 (never those of chapter 19)",
+      df and all("Name=tag:Purpose,Values=truewatch-lab-middle-mile" in c and "Name=tag:tw-poc,Values=mile-week3" in c for c in df), str(df))
 fx = copy.deepcopy(DOWN14)
 fx["iam__list-role-tags__text"] = {"Tags[?Key=='Owner'].Value": "alice"}
 code, out, calls = run("c14-flowlogs.sh", fx, args=["down"])

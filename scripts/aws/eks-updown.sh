@@ -25,7 +25,7 @@
 # laptop (nodes cannot pull a laptop's local images). down for chapter 12 first removes what lives inside the cluster
 # (scripts/aws/eks-stack.sh down: the namespace, so the CSI driver deletes the Kafka volume while it still runs) and
 # the chapter-14 flow logs, then deletes as for chapter 11, then any EBS volume still tagged Owner=$TRAINEE and
-# Purpose=$PURPOSE that is "available" (the usual leftover), and the ECR repositories with their images.
+# Purpose=$PURPOSE and tw-poc=$TW_POC that is "available" (the usual leftover; not the volume of a week-4 cluster), and the ECR repositories with their images.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 KUBECTL="${KUBECTL:-$( [ -x "$ROOT/.tools/bin/kubectl" ] && echo "$ROOT/.tools/bin/kubectl" || echo kubectl)}"
@@ -196,7 +196,7 @@ down() {
   if [ "$CH" = 12 ]; then
     # EBS volumes the CSI driver made (StorageClass tags Owner/Purpose) and could not delete before the cluster went
     local vols v
-    vols=$(a ec2 describe-volumes --filters "Name=tag:Owner,Values=$TRAINEE" "Name=tag:Purpose,Values=$PURPOSE" \
+    vols=$(a ec2 describe-volumes --filters "Name=tag:Owner,Values=$TRAINEE" "Name=tag:Purpose,Values=$PURPOSE" "Name=tag:tw-poc,Values=$TW_POC" \
              Name=status,Values=available --output text --query 'Volumes[].VolumeId')
     while read -r v; do
       [ -n "$v" ] && [ "$v" != None ] || continue
