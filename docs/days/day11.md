@@ -17,6 +17,9 @@ scripts/aws/verify-empty.sh             # RESULT PASS
 Real run (2026-12-04, us-east-1): `up` 584 s (cluster ACTIVE after 452 s, node group after 579 s), one node `Ready`,
 `v1.35.9`, `aarch64`; `verify-empty` `RESULT PASS`; about 0.04 USD at list prices.
 
+Real run (2026-12-31, us-east-1): `up` 521 s (cluster ACTIVE after 421 s), one node `Ready`, `v1.35.12`; `down` 590 s
+(node group deleted after 499 s, cluster after 565 s); `verify-empty` afterwards `RESULT PASS`.
+
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.

@@ -49,6 +49,7 @@ apply": Terraform writes it again because the log group it names is changing; th
 `RESULT PASS plan c19: no changes`.
 
 Destroy: chapter 19 18 s, chapter 18 1 s, chapter 17 624 s (17 resources), each ending with an empty state.
+After the last cluster of the day was gone, `verify-empty` ended `RESULT PASS`: 20 resource types, no `FAIL` line.
 
 ## What I learned today
 
