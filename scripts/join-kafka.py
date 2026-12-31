@@ -19,11 +19,20 @@ ap.add_argument("--trace-prefix", required=True, help="e.g. 5eeda1 (the probe wr
 ap.add_argument("--cef-run", help="limit device lines to this probe run, e.g. lab-a1")
 a = ap.parse_args()
 
-R = []
+R, other = [], 0
 for line in open(a.dump, encoding="utf-8"):
     m = re.match(r"(?:CreateTime|LogAppendTime):(\d+)\tOffset:(\d+)\t(.*)$", line.rstrip("\n"))
     if m:
-        R.append((int(m[2]), json.loads(m[3])))
+        try:
+            j = json.loads(m[3])
+        except ValueError:
+            j = None
+        if isinstance(j, dict):
+            R.append((int(m[2]), j))
+        else:
+            other += 1
+if other:
+    print(f"{other} records of the topic are not lab records (chapter 6 writes plain text into it), left out")
 
 
 def g(j, *ks):

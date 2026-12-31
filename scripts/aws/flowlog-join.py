@@ -32,8 +32,11 @@ for line in open(a.dump, encoding="utf-8"):
     m = re.match(r"(?:CreateTime|LogAppendTime):(\d+)\tOffset:(\d+)\t(.*)$", line.rstrip("\n"))
     if not m:
         continue
-    j = json.loads(m[3])
-    if j.get("measurement") != "netflowscout" or not str(g(j, "nfs_event") or "").endswith("http_request"):
+    try:
+        j = json.loads(m[3])
+    except ValueError:
+        continue
+    if not isinstance(j, dict) or j.get("measurement") != "netflowscout" or not str(g(j, "nfs_event") or "").endswith("http_request"):
         continue
     tid = g(j, "trace_id") or ""
     if tid.startswith(a.trace_prefix) and g(j, "client_ip") and g(j, "client_port"):

@@ -589,6 +589,20 @@ try:
           code == 1 and "1/2 probe requests found" in out, out)
     code, out = py("scripts/aws/flowlog-join.py", [dump, ev, "--trace-prefix", "5eedff"])
     check("flowlog-join: no probe request of that marker is a failure, not a pass", code == 1 and "0/0" in out, out)
+    # chapter 6 leaves plain text (its load ramp, the console producer) in the topic that chapters 8 and 9 join on
+    tid, st = "5eedc1" + "0" * 25 + "1", {"client_address": "10.0.1.5", "network_peer_port": "40001", "http_route": "/health"}
+    good = [{"category": "tracing", "timestamp": 1, "tags": {"span_kind": "server", "trace_id": tid, "span_id": "s1", **st}},
+            {"measurement": "netflowscout", "tags": {"nfs_event": "http_request", "trace_id": tid, "client_ip": "10.0.1.5", "client_port": "40001"}},
+            {"measurement": "socket", "timestamp": 1, "tags": {"signal": "device", "cef_probe_run": "lab-c1-0001", "client_ip": "10.0.1.5", "http_path": "/health"}}]
+    with open(dump, "w") as f:
+        for off, v in enumerate(["SSXVNJHPDQDXVCRASTVYBCWVMGNYKRXV", "12345", *map(json.dumps, good)]):
+            f.write(f"CreateTime:1\tOffset:{off}\t{v}\n")
+    code, out = py("scripts/join-kafka.py", [dump, "--trace-prefix", "5eedc1", "--cef-run", "lab-c1"])
+    check("join-kafka: plain text of chapter 6 in the topic is counted and left out, the join still finds its request",
+          code == 0 and "2 records of the topic are not lab records" in out and "1/1 requests" in out and "device  offset 4" in out, out)
+    json.dump({"events": [rec("10.0.1.5", "40001")]}, open(ev, "w"))
+    code, out = py("scripts/aws/flowlog-join.py", [dump, ev, "--trace-prefix", "5eedc1"])
+    check("flowlog-join: plain text in the topic does not stop it", code == 0 and "1/1 probe requests found" in out, out)
 finally:
     shutil.rmtree(d)
 lines = ('LogAppendTime:1700000000150\t{"timestamp":1700000000000000000,"tags":{"cef_probe_run":"ramp-s1-x-000001"}}\n'
