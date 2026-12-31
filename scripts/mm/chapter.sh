@@ -35,7 +35,7 @@ for c in $(seq 6 "$N"); do
        apply_ch 8
        k -n "$NS" rollout status daemonset/datakit --timeout=900s >/dev/null && pass "datakit ready"
        k -n "$NS" rollout status deploy/app --timeout=300s >/dev/null && pass "app ready" ;;
-    9) [ -x "$ROOT/vendor/netflowscout/bin/netflowscout" ] || { echo "FAIL vendor/netflowscout missing: run scripts/fetch-vendor.sh"; exit 1; }
+    9) [ -x "$ROOT/vendor/netflowscout/bin/netflowscout" ] || { echo "FAIL vendor/netflowscout missing: run scripts/fetch-vendor.sh netflowscout"; exit 1; }
        B="$ROOT/.tools/build"; rm -rf "$B"; mkdir -p "$B/nfs"
        cp -R "$ROOT/vendor/netflowscout" "$B/nfs/nfs"; cp -R "$ROOT/netflowscout" "$B/nfs/cfg"
        build "${PREFIX}nfs:0.3.0-dev" "$ROOT/k8s/images/nfs/Dockerfile" "$B/nfs"

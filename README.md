@@ -86,7 +86,7 @@ you may create IAM roles, EKS clusters, ECR repositories and VPC flow logs, with
 also need [Terraform](https://developer.hashicorp.com/terraform/install) 1.15 or later. Before chapter 11:
 
 ```bash
-scripts/fetch-vendor.sh && scripts/mm/fetch-kubectl.sh                    # if this is a fresh clone
+scripts/mm/fetch-kubectl.sh && scripts/fetch-vendor.sh                    # if this is a fresh clone
 export TRAINEE=you AWS_PROFILE=your-profile AWS_REGION=us-east-1
 export AWS_CLI_PIN=$(aws --version | cut -d' ' -f1 | cut -d/ -f2)         # the scripts were run with 2.37.5
 scripts/aws/check-credentials.sh                                          # shows which account you are in
@@ -131,7 +131,10 @@ The scripts run linux/arm64 containers; the download hashes and the Python lock 
 | Kafka | 4.3.2 (single node, KRaft) | `apache/kafka` | `sha256:852a0d49fc4e656b022e7f23785411802c9a088c78a7c5e39f33969de9c227a7` |
 | Base images | `ubuntu:24.04`, `python:3.12.7-slim`, `eclipse-temurin:17.0.11_9-jdk` | Docker Hub | digests in `compose.yaml` and the Dockerfiles |
 
-FlowPorts and NetFlowScout are closed-source prebuilt binaries; read their publishers' terms before you use them.
+FlowPorts and NetFlowScout come as prebuilt binaries; their own source code is not published. The NetFlowScout package holds an
+Apache 2.0 licence text and the licences of the parts it uses, the FlowPorts package a list of third-party notices; read them,
+and their publishers' terms, before you use them. If only the NetFlowScout download fails, chapters 6-8 work without it
+(`scripts/fetch-vendor.sh netflowscout` tries it again).
 
 ## Run it
 
