@@ -555,6 +555,11 @@ code, out, calls = run("c14-flowlogs.sh", fx, args=["down"])
 check("c14 down: a same-named role owned by someone else is not deleted",
       code == 1 and "not ours" in out and not any(x[1] in ("delete-role", "delete-role-policy") for x in writes_of(calls)), out)
 
+code, out, calls = run("c14-flowlogs.sh", {"logs__describe-log-streams__text": {"length(logStreams)": "0"}},
+                       env_extra={"FLOW_WAIT_TRIES": "2", "FLOW_WAIT_SLEEP": "0"}, args=["join", "c3"])
+check("c14 join before AWS records anything: waits, then stops without a probe",
+      code == 1 and "no flow record" in out and out.count("has not recorded") == 2 and "probe" not in out, out)
+
 
 # ---- pure helpers: flowlog join, latency, the EKS job transform, the EKS overlay render
 def py(script, args, stdin=""):

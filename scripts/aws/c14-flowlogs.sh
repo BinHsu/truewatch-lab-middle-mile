@@ -66,6 +66,13 @@ up() {
 join() {
   local m="${1:-}" since ok=0
   case "$m" in [0-9a-f][0-9a-f]) ;; *) die "marker must be two hex characters" ;; esac
+  # AWS begins to record about a minute after a flow log is made, and a request before that is never found (real run
+  # 2026-12-31: probe 55 s too early, then 12 minutes of waiting for nothing). So wait for the first record, up to 5 min.
+  local i n=0; for i in $(seq "${FLOW_WAIT_TRIES:-20}"); do
+    n=$(a logs describe-log-streams --log-group-name "$LG" --output text --query 'length(logStreams)' 2>/dev/null || echo 0)
+    [ "${n:-0}" -gt 0 ] && break; step "AWS has not recorded anything yet (try $i), waiting 15 s"; sleep "${FLOW_WAIT_SLEEP:-15}"
+  done
+  [ "${n:-0}" -gt 0 ] || die "no flow record in $LG yet: run join again in a few minutes"
   since=$(( $(date +%s) * 1000 - 60000 ))
   MM_TARGET=eks bash "$ROOT/scripts/mm/probe.sh" "$m" || die "probe $m did not join 3/3 in Kafka"
   local dump="$ROOT/.tools/run/$TRAINEE/kafka-dump.txt" ev="$STATE/flowlog-$m.json"
