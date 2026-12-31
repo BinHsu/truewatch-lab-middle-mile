@@ -18,9 +18,9 @@ Chapter 18 (week 4). Plan: [middle-mile-plan.md](../middle-mile-plan.md). Fill t
    No API key that the Open API accepts (possible on the Free Plan)? Create the same monitor by hand in the console: title
    `[tw-mile-<you>-c18] Beacon finding arrived`, query `` E::re(`.*`):(count(`*`)) { df_source = 'beacon_security' } ``,
    every minute over the last 5 minutes, critical when `>= 1`; read `terraform/ch18/main.tf` next to it, skip `init 18` to
-   `destroy 18`, and delete the monitor by hand on Day 20. Not yet proven on the Free Plan. If the free account or
-   something on it does not work, ask us: open an [issue](https://github.com/BinHsu/truewatch-lab-flowports/issues) or tell
-   your TrueWatch contact what you tried and what you saw (never a key or token).
+   `destroy 18`, and delete the monitor by hand on Day 20. If something on the free account
+   does not work, please tell us: open an [issue](https://github.com/BinHsu/truewatch-lab-flowports/issues) with what you
+   did and what you saw (never a key or token).
 3. Probe once more (`probe c3`) and find the monitor's event in the console (title
    `[tw-mile-<you>-c18] Beacon finding arrived`).
 4. `TW_TF_ENV_FILE=<that file> scripts/tf/tf.sh destroy 18` before the end of Day 20.
@@ -34,6 +34,15 @@ Chapter 18 (week 4). Plan: [middle-mile-plan.md](../middle-mile-plan.md). Fill t
 
 **Not covered**: an alert policy and email (first-mile chapter 5 has them); a generated metric as code (the provider
 has no resource for it; that step stays in the console); workspace data retention.
+
+## Real run (2026-12-31, us-east-1)
+
+After `up --with-truewatch` and one probe, Kafka = workspace, per flow and kind: 22 = 22. Three of the 6 spans showed only
+after about two minutes. `plan 18`: 1 to add; `apply 18` 1 s; the monitor's critical event came within a minute or two
+of the finding.
+
+If you still have a dashboard with the tag `terraform` from chapter 5: a tag belongs to the kind of object that used it
+first, so this monitor has its own tags (`400 ft.TagScopeMismatch` otherwise).
 
 ## What I learned today
 

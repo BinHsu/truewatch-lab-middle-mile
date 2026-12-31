@@ -41,6 +41,12 @@ places and join them with DQL.
 - Rerunning a probe with a marker you already used reused the finished Job and passed on the old output. That is
   fixed now (the Job is deleted before it is applied).
 
+## Second run (2026-12-31)
+
+`up --with-truewatch` on the running chapter-12 cluster went through in one go. Everything Kafka got after it was in the
+workspace, per flow and kind: 22 = 22 (`lab-cef` 3 logs, `lab-nfs` 6 logs, `lab-dk` 4 logs, 6 spans, 2 findings, 1 object).
+Spans can take two minutes to show: count again before you call a row lost.
+
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.

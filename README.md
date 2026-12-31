@@ -28,6 +28,7 @@ new colleagues, customers and anyone curious. A chapter is one self-paced unit; 
 do one per working day. Everything uses public information only: you bring **your own** TrueWatch workspace and, for
 chapters 11-20, **your own** AWS account (about 0.12 to 0.18 USD per hour while a cluster is up). New here? Start with
 [chapter 1 in the first-mile lab](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1#chapter-by-chapter-the-commands) and come back for chapter 6.
+If something does not work, please tell us: open an [issue](https://github.com/BinHsu/truewatch-lab-flowports/issues) with what you did and what you saw.
 
 Every chapter ends with the same three checks, each printing one `PASS ...` / `FAIL ...` line per item and a last
 line `RESULT PASS <check>` or `RESULT FAIL <check> (<n> failing checks)`: **check-clean** before you start,
@@ -51,17 +52,17 @@ line `RESULT PASS <check>` or `RESULT FAIL <check> (<n> failing checks)`: **chec
 | 13 | AWS | TrueWatch as the second destination | `scripts/aws/eks-stack.sh up --with-truewatch` | [day13](docs/days/day13.md) |
 | 14 | AWS | AWS-native perimeter sources (optional) | `scripts/aws/c14-flowlogs.sh` | [day14](docs/days/day14.md) |
 | 15 | AWS | Load, cost, latency; then leave nothing behind | `scripts/aws/eks-stack.sh ramp`, then `CHAPTER=12 scripts/aws/eks-updown.sh down` | [day15](docs/days/day15.md) |
-| 16 | AWS, Terraform | An empty EKS cluster as code, up and down | planned (week 4): `scripts/tf/tf.sh apply 16`, `terraform/ch16` | [day16](docs/days/day16.md) |
-| 17 | AWS, Terraform | The week-2 stack on a cluster made by Terraform | planned: `terraform/ch17`, then `EKS_CH=17 scripts/aws/eks-stack.sh` | [day17](docs/days/day17.md) |
-| 18 | AWS, Terraform | TrueWatch as the second destination, and a monitor as code | planned: `terraform/ch18` (TrueWatch provider) | [day18](docs/days/day18.md) |
-| 19 | AWS, Terraform | Flow logs as code (optional) | planned: `terraform/ch19` | [day19](docs/days/day19.md) |
-| 20 | AWS, Terraform | Load, cost, drift; then terraform destroy and leave nothing behind | planned: `scripts/tf/tf.sh destroy 19/18/17`, then `verify-empty.sh` | [day20](docs/days/day20.md) |
+| 16 | AWS, Terraform | An empty EKS cluster as code, up and down | `scripts/tf/tf.sh apply 16`, `terraform/ch16` | [day16](docs/days/day16.md) |
+| 17 | AWS, Terraform | The week-2 stack on a cluster made by Terraform | `terraform/ch17`, then `EKS_CH=17 scripts/aws/eks-stack.sh` | [day17](docs/days/day17.md) |
+| 18 | AWS, Terraform | TrueWatch as the second destination, and a monitor as code | `terraform/ch18` (TrueWatch provider) | [day18](docs/days/day18.md) |
+| 19 | AWS, Terraform | Flow logs as code (optional) | `terraform/ch19` | [day19](docs/days/day19.md) |
+| 20 | AWS, Terraform | Load, cost, drift; then terraform destroy and leave nothing behind | `scripts/tf/tf.sh destroy 19/18/17`, then `verify-empty.sh` | [day20](docs/days/day20.md) |
 
 Chapters 1-5 live in the first-mile lab, which has its own copies of the checks (`scripts/check/` in
 [v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1)); its course table links back here. The full plan, with goals, expected output and what each chapter
 does not cover: [docs/middle-mile-plan.md](docs/middle-mile-plan.md). Chapters 16-20 (week 4) repeat chapters
-11-15 with the AWS layer written as Terraform, after you have built each piece by hand with the aws CLI; they are built
-and tested offline (`python3 scripts/tf/test/selftest.py`), not yet run against AWS.
+11-15 with the AWS layer written as Terraform, after you have built each piece by hand with the aws CLI; the day pages from 11
+on show what a real run printed, so you can compare.
 
 **What you need for chapters 6-10**: the machine, Docker and tools in [What you need](#what-you-need) below, plus
 [colima](https://github.com/abiosoft/colima) for the local k3s cluster. kubectl comes
@@ -74,6 +75,8 @@ workspace is enough (it keeps data for 7 days).
 - **A network that inspects TLS** (many company laptops): the VM does not know your organisation's root CA, and image
   pulls fail with a certificate error. Save that CA as a PEM file and start with
   `MM_EXTRA_CA_PEM=<file> scripts/mm/cluster-up.sh`; it is trusted inside this VM only.
+- **Names do not resolve in the VM** (`lookup ... i/o timeout`, seen once after a long pause): let it ask your computer,
+  again after each start: `colima ssh -p mm-local -- sudo sh -c 'echo "nameserver 192.168.5.2" > /etc/resolv.conf'`.
 
 **What you need for chapters 11-20**: the laptop of chapters 6-10 (it builds the images), the
 [aws CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) v2, and an AWS account in which
@@ -112,7 +115,7 @@ The compose version below is the same story in one go; it is where the counts in
 | Tools on the host | `curl`, `python3` (3.9+), `sha256sum` or `shasum`. |
 | TrueWatch | A workspace you may write test data to. Console: **Integrations > FlowPorts** shows the DataWay address and the workspace token. A full run writes a few thousand rows. |
 
-The scripts run linux/arm64 containers; amd64 was not tested (the download hashes and the Python lock are arm64).
+The scripts run linux/arm64 containers; the download hashes and the Python lock are arm64.
 
 ## Versions
 

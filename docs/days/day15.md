@@ -47,6 +47,16 @@ charges, which are usage-priced and not in the per-hour figure; multi-AZ Kafka.
   628 s, 4 ECR repositories, launch template, 3 roles). `verify-empty.sh`: `RESULT PASS`, 20 type lines.
 - The cluster ran about 1 h 30 min, which is about 0.27 USD at list prices. That was inferred, not read from billing.
 
+## Second run (2026-12-31), with the broker's clock
+
+| Rate | Sent = FlowPorts = Kafka | Latency p50 | p95 | max |
+|---|---|---|---|---|
+| 10 lines/s | 100 | 2 ms | 3 ms | 23 ms |
+| 100 lines/s | 1,000 | 4 ms | 7 ms | 23 ms |
+| 1,000 lines/s | 10,000 | 15 ms | 24 ms | 43 ms |
+
+COST lines: 65 s 0.00328, 66 s 0.00333, 68 s 0.00343 USD.
+
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.

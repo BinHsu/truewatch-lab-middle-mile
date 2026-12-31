@@ -54,6 +54,11 @@ request, so every pod asked for 1 GiB on nodes that offer 3.2 GiB. The reference
 request for DataKit. `k8s/overlays/eks` now sets a memory request for every container, small enough that all pods fit
 even on one node; `python3 scripts/aws/test/stack_check.py` does the sum offline.
 
+## Second run (2026-12-31), after the repairs
+
+`up` 760 s; `images` about a minute with a warm docker cache; `eks-stack.sh up` about 2 minutes, DataKit ready on both nodes without help; `probe` `3/3`;
+load ramp `100 = 100 = 100` and `1000 = 1000 = 1000`.
+
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.

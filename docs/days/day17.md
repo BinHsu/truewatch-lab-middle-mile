@@ -32,6 +32,11 @@ repository names (`tw-mile-<you>-c17-*`) and the volume tag `tw-poc=mile-week4`.
 **Not covered**: the Kubernetes or Helm Terraform providers (not used: one tool per layer); amd64 nodes (gap list
 row 6).
 
+## Real run (2026-12-31, us-east-1)
+
+`apply 17` 678 s, two nodes `Ready`. `eks-stack.sh up` about 2 minutes, DataKit ready on both nodes. `probe` `3/3`; load
+ramp `100 = 100 = 100` and `1000 = 1000 = 1000`.
+
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.

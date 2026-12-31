@@ -36,6 +36,11 @@ What the code fixes that the script had to check by hand: names (`tw-mile-<you>-
 **Not covered**: remote state and state locking (one person, one laptop); Terraform modules from the public registry
 (the course module `terraform/modules/eks-lab` is written here and small enough to read).
 
+## Real run (2026-12-31, us-east-1)
+
+`plan 16`: 9 to add, 0 to change, 0 to destroy. After `apply` one node `Ready`; `destroy` about 10 minutes; `state c16 is
+empty`; `verify-empty` `RESULT PASS`.
+
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.

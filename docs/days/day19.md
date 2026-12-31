@@ -27,6 +27,12 @@ Every command runs with `TRAINEE=<you> AWS_PROFILE=<profile>` (and `EXPECT_ACCOU
 **Not covered**: subnet- or VPC-wide flow logs (the default VPC is shared with other people's resources); ALB and WAF
 logs (they need a load balancer in front of the deliberately vulnerable app).
 
+## Real run (2026-12-31, us-east-1)
+
+`plan 19`: 8 to add (log group, role, inline policy, 5 flow logs). `apply` 9 s. The first `join` found nothing: the probe ran
+14 s after the flow logs were made, and AWS began to record 69 s after they were made. `join` waits for the first record
+now. The next one: `3/3`, `RESULT PASS flowlog join`, after about 2 minutes.
+
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.

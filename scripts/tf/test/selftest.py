@@ -100,6 +100,11 @@ names = [n for t, _, b in blocks for n in re.findall(r'^  (?:name|node_group_nam
 check(f"module eks-lab: every literal name is built from local.cluster ({len(names)} names)",
       names and all(n.startswith("${local.cluster}") for n in names), str(names))
 
+ch18 = open(os.path.join(TFDIR, "ch18/main.tf")).read()
+tg = re.search(r'^  tags\s*=\s*\[(.*)\]', ch18, re.M)
+check("ch18: the monitor does not take the tag \"terraform\" (chapter 5 puts it on a dashboard: 400 ft.TagScopeMismatch)",
+      tg is not None and '"terraform"' not in tg.group(1), str(tg and tg.group(0)))
+
 # ---- 3. mutations: the chapter tests detect a changed tag and a changed prefix
 if TF:
     for label, f, old, new, ch in [

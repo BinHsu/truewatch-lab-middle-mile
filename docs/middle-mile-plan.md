@@ -12,7 +12,7 @@ the reader; `TRAINEE` is the name that scopes their objects.
 | 1 | Docker Compose on the trainee's laptop | Day 1-5 | [truewatch-lab-first-mile v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1), with its own check scripts (`scripts/check/`) |
 | 2 | Local Kubernetes (colima with k3s, profile `mm-local`) | Day 6-10 | this repository, one overlay per chapter in `k8s/chapters/ch06`-`ch10` |
 | 3 | AWS: an EKS cluster the trainee builds, runs and deletes in their own AWS account | Day 11-15 | this repository, `scripts/aws/` and `k8s/overlays/eks` (chapter 12 on) |
-| 4 | AWS again, the same material with the AWS layer as Terraform | Day 16-20 | this repository, `terraform/ch16`-`ch19`, `scripts/tf/tf.sh` (planned; built offline) |
+| 4 | AWS again, the same material with the AWS layer as Terraform | Day 16-20 | this repository, `terraform/ch16`-`ch19`, `scripts/tf/tf.sh` |
 
 One day = one version. If a cohort needs two days per step, pair the days (6+7, 8+9, 10 alone, and so on): each
 version's checks stand on their own, so a pairing changes the calendar, not the content.
@@ -304,7 +304,7 @@ Rules for every AWS day:
 
 ---
 
-## Week 4: the same AWS material as Terraform (design, built offline 2026-12-04)
+## Week 4: the same AWS material as Terraform (run on AWS 2026-12-31)
 
 **Week 3 taught each AWS piece by hand; week 4 writes the same pieces as code, reads the plan before anything
 changes, and tears down with `terraform destroy`.** The rules of week 3 stay: own account, same region, smallest node

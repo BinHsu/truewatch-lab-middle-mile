@@ -36,6 +36,18 @@ Every command runs with `TRAINEE=<you> AWS_PROFILE=<profile>` (and `EXPECT_ACCOU
 **Not covered**: billed cost by tag (gap list row 9); drift in what Terraform does not manage (the Kafka volume, the
 in-cluster objects: `verify-empty` and the week-2 checks cover those); `terraform import` of hand-made resources.
 
+## Real run (2026-12-31, us-east-1)
+
+| Rate | Sent = FlowPorts = Kafka | Latency p50 | p95 | max |
+|---|---|---|---|---|
+| 10 lines/s | 100 | 2 ms | 2 ms | 22 ms |
+| 100 lines/s | 1,000 | 4 ms | 4 ms | 19 ms |
+| 1,000 lines/s | 10,000 | 15 ms | 23 ms | 37 ms |
+
+Drift: after the retention change `plan 19` showed `3 -> 1` and exit 2, and with it the role's inline policy as "known after
+apply": Terraform writes it again because the log group it names is changing; the rights stay the same. After `apply 19`:
+`RESULT PASS plan c19: no changes`.
+
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.

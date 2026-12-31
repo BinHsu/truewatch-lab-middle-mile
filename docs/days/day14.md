@@ -36,6 +36,12 @@ app); routing the flow records into FlowPorts (the join runs on the laptop); acc
 - `c14-flowlogs.sh join c3`: 111 s including delivery. `3/3 probe requests found in the VPC flow logs`, each matched
   by client IP + port to one `ACCEPT` record toward the app on port 8080, then `RESULT PASS flowlog join c3`.
 
+## If the join finds nothing
+
+AWS begins to record about a minute after a flow log is made, and a request before that is never found (seen on
+2026-12-31 in the week-4 version of this chapter: the probe was 55 s too early). `join` now waits for the first record
+before it probes. Still nothing after its 12 minutes? Run `join` again with a new marker.
+
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.
