@@ -291,6 +291,10 @@ try:
     check("tf.sh apply 16: kubectl comes from .tools/bin, or its absence is reported before terraform apply",
           "command not found" not in out and (any(c.startswith("apply") for c in tfc)
                                               == os.access(os.path.join(REPO, ".tools/bin/kubectl"), os.X_OK)), out + str(tfc))
+    code, out, calls, tfc = run(TFSH + ["join", "c4"], {**fx, "logs__describe-log-streams__text": {"length(logStreams)": "0"}},
+                                {"TRAINEE": T, "FLOW_WAIT_TRIES": "2", "FLOW_WAIT_SLEEP": "0"}, {"terraform": FAKE_TF})
+    check("tf.sh join before AWS records anything: waits, then stops without a probe",
+          code == 1 and "no flow record" in out and out.count("has not recorded") == 2 and "probe" not in out, out)
     code, out, calls, tfc = run(TFSH + ["plan", "20"], fx, {"TRAINEE": T}, {"terraform": FAKE_TF})
     check("tf.sh: chapter 20 is not a Terraform root (exit 2, no terraform call)", code == 2 and not tfc, out)
 finally:

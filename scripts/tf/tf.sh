@@ -147,6 +147,13 @@ join() {  # chapter 19: the chapter-14 join, on the chapter-19 log group and the
   local m="$CH" since ok=0 lg="tw-mile-$TRAINEE-c19-flowlogs" i
   case "$m" in [0-9a-f][0-9a-f]) ;; *) die "marker must be two hex characters" ;; esac
   need_aws
+  # AWS begins to record about a minute after a flow log is made, and a request before that is never found (real run
+  # 2026-12-31: probe 55 s too early, then 12 minutes of waiting for nothing). So wait for the first record, up to 5 min.
+  local n=0; for i in $(seq "${FLOW_WAIT_TRIES:-20}"); do
+    n=$(aws --region "$AWS_REGION" logs describe-log-streams --log-group-name "$lg" --output text --query 'length(logStreams)' 2>/dev/null || echo 0)
+    [ "${n:-0}" -gt 0 ] && break; step "AWS has not recorded anything yet (try $i), waiting 15 s"; sleep "${FLOW_WAIT_SLEEP:-15}"
+  done
+  [ "${n:-0}" -gt 0 ] || die "no flow record in $lg yet: run join again in a few minutes"
   since=$(( $(date +%s) * 1000 - 60000 ))
   MM_TARGET=eks EKS_CH=17 bash "$ROOT/scripts/mm/probe.sh" "$m" || die "probe $m did not join 3/3 in Kafka"
   local dump="$ROOT/.tools/run/$TRAINEE/kafka-dump.txt" ev="$AWS_RUN/flowlog-$m.json"
