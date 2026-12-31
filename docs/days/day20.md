@@ -48,6 +48,8 @@ Drift: after the retention change `plan 19` showed `3 -> 1` and exit 2, and with
 apply": Terraform writes it again because the log group it names is changing; the rights stay the same. After `apply 19`:
 `RESULT PASS plan c19: no changes`.
 
+Destroy: chapter 19 18 s, chapter 18 1 s, chapter 17 624 s (17 resources), each ending with an empty state.
+
 ## What I learned today
 
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.

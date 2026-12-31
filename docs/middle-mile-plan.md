@@ -228,7 +228,7 @@ Rules for every AWS day:
   kubectl and kustomize, reusing the week-2 components with an `overlays/eks` (chapter 12). The cluster creator keeps
   admin through EKS access entries (`bootstrapClusterCreatorAdminPermissions=true`, authentication mode `API`); the
   `aws-auth` ConfigMap is not used.
-- Week 4 (planned, owner 2026-12-04): the same week-3 material rebuilt with Terraform (the AWS layer as code, teardown =
+- Week 4: the same week-3 material rebuilt with Terraform (the AWS layer as code, teardown =
   `terraform destroy`), after trainees have built each piece by hand with the aws CLI in week 3. Design below.
 - check-clean and verify-empty on AWS (`scripts/aws/`) look for the prefix and tags across: EKS clusters, node groups,
   Auto Scaling groups, EC2 instances, EBS volumes, ENIs, NAT gateways, Elastic IPs, VPCs, internet gateways, security groups, launch

@@ -75,8 +75,8 @@ workspace is enough (it keeps data for 7 days).
 - **A network that inspects TLS** (many company laptops): the VM does not know your organisation's root CA, and image
   pulls fail with a certificate error. Save that CA as a PEM file and start with
   `MM_EXTRA_CA_PEM=<file> scripts/mm/cluster-up.sh`; it is trusted inside this VM only.
-- **Names do not resolve in the VM** (`lookup ... i/o timeout`, seen once after a long pause): let it ask your computer,
-  again after each start: `colima ssh -p mm-local -- sudo sh -c 'echo "nameserver 192.168.5.2" > /etc/resolv.conf'`.
+- **Names do not resolve in the VM** (`lookup ... i/o timeout`, seen once after a long pause): let it ask your computer:
+  `colima ssh -p mm-local -- sudo sh -c 'echo "nameserver 192.168.5.2" > /etc/resolv.conf'`.
 
 **What you need for chapters 11-20**: the laptop of chapters 6-10 (it builds the images), the
 [aws CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) v2, and an AWS account in which
