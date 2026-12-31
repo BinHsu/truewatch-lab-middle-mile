@@ -1,4 +1,6 @@
-# FlowPorts lab: one attack, three views, one pipeline
+# Middle-mile lab: one attack, three views, one pipeline
+
+This repository was called `truewatch-lab-flowports` until 31 December 2026; old links lead here.
 
 A scripted probe attacks a small test app. Three witnesses record it:
 
@@ -27,8 +29,8 @@ This repository is also the entry point of a self-paced observability course, **
 new colleagues, customers and anyone curious. A chapter is one self-paced unit; if you take the course as a new hire,
 do one per working day. Everything uses public information only: you bring **your own** TrueWatch workspace and, for
 chapters 11-20, **your own** AWS account (about 0.12 to 0.18 USD per hour while a cluster is up). New here? Start with
-[chapter 1 in the first-mile lab](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1#chapter-by-chapter-the-commands) and come back for chapter 6.
-If something does not work, please tell us: open an [issue](https://github.com/BinHsu/truewatch-lab-flowports/issues) with what you did and what you saw.
+[chapter 1 in the first-mile lab](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.2#chapter-by-chapter-the-commands) and come back for chapter 6.
+If something does not work, please tell us: open an [issue](https://github.com/BinHsu/truewatch-lab-middle-mile/issues) with what you did and what you saw.
 
 Every chapter ends with the same three checks, each printing one `PASS ...` / `FAIL ...` line per item and a last
 line `RESULT PASS <check>` or `RESULT FAIL <check> (<n> failing checks)`: **check-clean** before you start,
@@ -37,11 +39,11 @@ line `RESULT PASS <check>` or `RESULT FAIL <check> (<n> failing checks)`: **chec
 
 | Chapter | Where | Topic | Steps and checks | Day page |
 |---|---|---|---|---|
-| 1 | Docker Compose, first-mile lab | DataWay, the shortest path | [first-mile v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1#chapter-by-chapter-the-commands) (`scripts/check/check-credentials.sh` first) | [day01](docs/days/day01.md) |
-| 2 | Docker Compose, first-mile lab | DataKit in front | [first-mile v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1#chapter-by-chapter-the-commands) | [day02](docs/days/day02.md) |
-| 3 | Docker Compose, first-mile lab | DDTrace and StatsD | [first-mile v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1#chapter-by-chapter-the-commands) | [day03](docs/days/day03.md) |
-| 4 | Docker Compose, first-mile lab | OpenTelemetry, and testing what you send | [first-mile v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1#chapter-by-chapter-the-commands) | [day04](docs/days/day04.md) |
-| 5 | Docker Compose, first-mile lab | Monitor, alert, dashboard as code | [first-mile v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1#chapter-by-chapter-the-commands) | [day05](docs/days/day05.md) |
+| 1 | Docker Compose, first-mile lab | DataWay, the shortest path | [first-mile v0.4.2](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.2#chapter-by-chapter-the-commands) (`scripts/check/check-credentials.sh` first) | [day01](docs/days/day01.md) |
+| 2 | Docker Compose, first-mile lab | DataKit in front | [first-mile v0.4.2](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.2#chapter-by-chapter-the-commands) | [day02](docs/days/day02.md) |
+| 3 | Docker Compose, first-mile lab | DDTrace and StatsD | [first-mile v0.4.2](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.2#chapter-by-chapter-the-commands) | [day03](docs/days/day03.md) |
+| 4 | Docker Compose, first-mile lab | OpenTelemetry, and testing what you send | [first-mile v0.4.2](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.2#chapter-by-chapter-the-commands) | [day04](docs/days/day04.md) |
+| 5 | Docker Compose, first-mile lab | Monitor, alert, dashboard as code | [first-mile v0.4.2](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.2#chapter-by-chapter-the-commands) | [day05](docs/days/day05.md) |
 | 6 | Local Kubernetes (colima + k3s) | Namespace, Kafka, and clean hands | `scripts/mm/chapter.sh 6`, manifests `k8s/chapters/ch06` | [day06](docs/days/day06.md) |
 | 7 | Local Kubernetes | FlowPorts as the pipe, CEF at the perimeter | `scripts/mm/chapter.sh 7`, `k8s/chapters/ch07` | [day07](docs/days/day07.md) |
 | 8 | Local Kubernetes | The app, Beacon, and DataKit as a DaemonSet | `scripts/mm/chapter.sh 8`, `k8s/chapters/ch08` | [day08](docs/days/day08.md) |
@@ -59,7 +61,7 @@ line `RESULT PASS <check>` or `RESULT FAIL <check> (<n> failing checks)`: **chec
 | 20 | AWS, Terraform | Load, cost, drift; then terraform destroy and leave nothing behind | `scripts/tf/tf.sh destroy 19/18/17`, then `verify-empty.sh` | [day20](docs/days/day20.md) |
 
 Chapters 1-5 live in the first-mile lab, which has its own copies of the checks (`scripts/check/` in
-[v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1)); its course table links back here. The full plan, with goals, expected output and what each chapter
+[v0.4.2](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.2)); its course table links back here. The full plan, with goals, expected output and what each chapter
 does not cover: [docs/middle-mile-plan.md](docs/middle-mile-plan.md). Chapters 16-20 (week 4) repeat chapters
 11-15 with the AWS layer written as Terraform, after you have built each piece by hand with the aws CLI; the day pages from 11
 on show what a real run printed, so you can compare.

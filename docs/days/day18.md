@@ -19,7 +19,7 @@ Chapter 18 (week 4). Plan: [middle-mile-plan.md](../middle-mile-plan.md). Fill t
    `[tw-mile-<you>-c18] Beacon finding arrived`, query `` E::re(`.*`):(count(`*`)) { df_source = 'beacon_security' } ``,
    every minute over the last 5 minutes, critical when `>= 1`; read `terraform/ch18/main.tf` next to it, skip `init 18` to
    `destroy 18`, and delete the monitor by hand on Day 20. If something on the free account
-   does not work, please tell us: open an [issue](https://github.com/BinHsu/truewatch-lab-flowports/issues) with what you
+   does not work, please tell us: open an [issue](https://github.com/BinHsu/truewatch-lab-middle-mile/issues) with what you
    did and what you saw (never a key or token).
 3. Probe once more (`probe c3`) and find the monitor's event in the console (title
    `[tw-mile-<you>-c18] Beacon finding arrived`).

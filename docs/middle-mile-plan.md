@@ -9,7 +9,7 @@ the reader; `TRAINEE` is the name that scopes their objects.
 
 | Week | Where it runs | Days | Lab |
 |---|---|---|---|
-| 1 | Docker Compose on the trainee's laptop | Day 1-5 | [truewatch-lab-first-mile v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1), with its own check scripts (`scripts/check/`) |
+| 1 | Docker Compose on the trainee's laptop | Day 1-5 | [truewatch-lab-first-mile v0.4.2](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.2), with its own check scripts (`scripts/check/`) |
 | 2 | Local Kubernetes (colima with k3s, profile `mm-local`) | Day 6-10 | this repository, one overlay per chapter in `k8s/chapters/ch06`-`ch10` |
 | 3 | AWS: an EKS cluster the trainee builds, runs and deletes in their own AWS account | Day 11-15 | this repository, `scripts/aws/` and `k8s/overlays/eks` (chapter 12 on) |
 | 4 | AWS again, the same material with the AWS layer as Terraform | Day 16-20 | this repository, `terraform/ch16`-`ch19`, `scripts/tf/tf.sh` |
@@ -52,18 +52,18 @@ netflowscout) and one overlay per chapter in `k8s/chapters/chNN`, each the previ
 `scripts/mm/chapter.sh N` applies `ch06`, then `ch07`, ... up to `chNN`, each on top of the last, so a reader who
 kept chapter N-1 running and one who starts from empty end up with the same objects. The full stack in one apply is
 still `k8s/overlays/local` (`scripts/mm/up.sh`); it renders the same objects as `ch10`. Week-1 checks are the
-first-mile lab's own (`scripts/check/` in v0.4.1) and have the same `PASS`/`FAIL`/`RESULT` form.
+first-mile lab's own (`scripts/check/` in v0.4.2) and have the same `PASS`/`FAIL`/`RESULT` form.
 
 ---
 
 ## Week 1: first-mile, chapters 1-5
 
-The first-mile lab, [v0.4.1](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.1), carries chapters 1-5 and its own four checks in `scripts/check/`:
+The first-mile lab, [v0.4.2](https://github.com/BinHsu/truewatch-lab-first-mile/tree/v0.4.2), carries chapters 1-5 and its own four checks in `scripts/check/`:
 `check-credentials.sh` (chapter 1: owl present, API key accepted, DataWay token from the same workspace),
 `check-clean.sh` (no container, volume, network or image of its Compose project), `load-ramp.sh [counts...]` (per step,
 points sent = points found in the reader's workspace under that step's `run=` marker; default `5 50`) and
 `verify-empty.sh`. Each chapter's earlier tags show the lab as it was when that chapter shipped; the check scripts are
-run from v0.4.1 whichever chapter the reader is on. Its README has the course table for chapters 1-5 and links back
+run from v0.4.2 whichever chapter the reader is on. Its README has the course table for chapters 1-5 and links back
 here.
 
 | Day | First-mile tags | Ingest path or topic |
