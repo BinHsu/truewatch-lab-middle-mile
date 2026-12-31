@@ -41,9 +41,11 @@ locals {
 }
 
 resource "truewatch_monitor" "finding" {
-  type               = "trigger"
-  status             = 0
-  tags               = ["tw-mile-${var.trainee}", "terraform", "mile-week4"]
+  type   = "trigger"
+  status = 0
+  # no "terraform" tag: chapter 5 puts it on a dashboard, and a tag belongs to the kind of object that used it first
+  # (400 ft.TagScopeMismatch, seen 2026-12-31)
+  tags               = ["tw-mile-${var.trainee}", "mile-week4"]
   alert_policy_uuids = []
 
   extend = jsonencode({
