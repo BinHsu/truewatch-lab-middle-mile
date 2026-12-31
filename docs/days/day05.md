@@ -7,7 +7,7 @@ Chapter 5 (week 1). Commands, in order: the first-mile lab, [Chapter by chapter]
 Each item is something you can now do; tick it only when that day's `PASS` output shows it.
 
 1. Build monitor -> alert policy -> email -> dashboard with `terraform apply`.
-2. Fire the monitor on purpose and receive exactly one critical event and one email.
+2. Fire the monitor on purpose and receive one email; the critical event repeats each minute for about 5 minutes.
 3. Remove it all with `terraform destroy` and show `terraform state list` empty.
 4. Turn a log count into a generated metric, put a monitor on it, and show `RESULT PASS gm-count`.
 5. Ask the workspace a read-only question through MCP (optional part).

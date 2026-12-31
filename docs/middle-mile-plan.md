@@ -127,7 +127,7 @@ Also note: first-mile pins DataKit 2.7.1; this lab pins 2.19.1. Readers meet two
   arrives); optional `docs/runbooks/owl-mcp-cursor.md`.
 - **Checks**:
   - check-clean: `check-clean.sh`, plus `terraform state list` empty (fresh state).
-  - load-ramp: fault inject -> exactly one critical event and one email for the run.
+  - load-ramp: fault inject -> a critical event each minute for about 5 minutes, and one email.
   - teardown + verify-empty: `terraform destroy`; `terraform state list` empty; then `verify-empty.sh`.
 - **Not covered**: remote Terraform state, alert routing beyond one email group.
 - Day page: [day05.md](days/day05.md)
