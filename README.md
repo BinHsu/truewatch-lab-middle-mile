@@ -131,9 +131,9 @@ The scripts run linux/arm64 containers; the download hashes and the Python lock 
 | Kafka | 4.3.2 (single node, KRaft) | `apache/kafka` | `sha256:852a0d49fc4e656b022e7f23785411802c9a088c78a7c5e39f33969de9c227a7` |
 | Base images | `ubuntu:24.04`, `python:3.12.7-slim`, `eclipse-temurin:17.0.11_9-jdk` | Docker Hub | digests in `compose.yaml` and the Dockerfiles |
 
-FlowPorts and NetFlowScout come as prebuilt binaries; their own source code is not published. The NetFlowScout package holds an
-Apache 2.0 licence text and the licences of the parts it uses, the FlowPorts package a list of third-party notices; read them,
-and their publishers' terms, before you use them. If only the NetFlowScout download fails, chapters 6-8 work without it
+FlowPorts and NetFlowScout come as prebuilt binaries; the source of the programs themselves is not published (the NetFlowScout
+package holds source for some parts). The NetFlowScout package has an Apache 2.0 licence text and the licences of the parts it
+uses, the FlowPorts package a list of third-party notices; read them, and their publishers' terms, before you use them. If only the NetFlowScout download fails, chapters 6-8 work without it
 (`scripts/fetch-vendor.sh netflowscout` tries it again).
 
 ## Run it
@@ -150,8 +150,9 @@ cp /etc/ssl/cert.pem certs/ca-bundle.pem    # macOS; see certs/README.md for Lin
 docker compose up -d kafka kafka-init flowports
 python3 scripts/flowports-setup.py
 
-# 4. DataKit, the app (Java by default) and NetFlowScout
-docker compose up -d --build datakit app nfs
+# 4. DataKit, the app (Java by default) and NetFlowScout. --no-deps leaves FlowPorts alone: it keeps the setup of step 3 in
+#    memory, and on a machine without the images it would otherwise be recreated, empty
+docker compose up -d --build --no-deps datakit app nfs
 
 # 5. The probe: 3 requests (benign; SQL injection with a sqlmap user agent and a JNDI header; JNDI in a parameter).
 #    ROUTE here is the probe marker: two hex characters written into every trace id (5eed<marker>...) and CEF run

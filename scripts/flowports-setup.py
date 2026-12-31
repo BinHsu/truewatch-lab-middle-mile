@@ -161,7 +161,7 @@ def main():
     write_private(LAB / "app-b.env", "OTEL_EXPORTER_OTLP_ENDPOINT=http://flowports:8081/ingest/lab-app\n"
                   f"OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20{t['lab-app']}\n")
     print("wrote .lab/datakit.env, .lab/nfs.env, .lab/app-a.env, .lab/app-b.env")
-    print(f"next: docker compose up -d datakit app nfs   (management UI: {BASE})")
+    print(f"next: docker compose up -d --build --no-deps datakit app nfs   (management UI: {BASE})")
 
 
 if __name__ == "__main__":
